@@ -1,93 +1,339 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ReactFlow, Node, Edge, Background, Controls } from "@xyflow/react";
+/**
+ * LeftPane.tsx
+ *
+ * Skills architecture map built with @xyflow/react.
+ * - Five lane columns: Frontend | Backend | Data | DevOps | Concepts
+ * - Custom SkillNode (level-scaled size, glow, dim)
+ * - Animated dash edges when a project is active
+ * - Hover tooltip (via NodeTooltip portal)
+ * - Project selection lights up its nodes and dims the rest
+ * - Reset button, keyboard-accessible nodes
+ * - Dynamically imported to avoid SSR (xterm / React Flow both need a browser)
+ */
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  ReactFlow,
+  Background,
+  useNodesState,
+  useEdgesState,
+  useReactFlow,
+  type NodeMouseHandler,
+  ReactFlowProvider,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+
 import { useStore } from "@/store/useStore";
-import { skills, projectSkillMap } from "@/content/skills";
+import { projectSkillMap, skills } from "@/content/skills";
+import { projects } from "@/content/projects";
 
-export default function LeftPane() {
-  const { selectedProject } = useStore();
-  const [nodes, setNodes] = useState<Node[]>([]);
-  const [edges, setEdges] = useState<Edge[]>([]);
+import SkillNode        from "./map/SkillNode";
+import LaneHeader       from "./map/LaneHeader";
+import NodeTooltip, { type TooltipState } from "./map/NodeTooltip";
+import { buildLayout }  from "@/lib/map/layoutEngine";
+import type { SkillNodeData } from "./map/SkillNode";
 
-  // Build skill nodes in a circular layout
+// ─── register custom node types (stable reference — defined outside component)
+const NODE_TYPES = {
+  skill:      SkillNode,
+  laneHeader: LaneHeader,
+};
+
+// ─── build layout once at module level (pure, deterministic) ──────────────────
+const INITIAL_LAYOUT = buildLayout();
+
+// ─── accent per lane ─────────────────────────────────────────────────────────
+const LANE_COLOR: Record<string, string> = {
+  frontend: "#3ee6c4",
+  backend:  "#ffb454",
+  data:     "#ff5c7a",
+  devops:   "#7d8b9a",
+  concept:  "#d7e0ea",
+};
+
+// ─── inner component (needs ReactFlowProvider context) ───────────────────────
+
+function LeftPaneInner() {
+  const { fitView } = useReactFlow();
+
+  const activeProject      = useStore((s) => s.activeProject);
+  const setSelectedProject = useStore((s) => s.setSelectedProject);
+
+  const [nodes, setNodes, onNodesChange] = useNodesState(INITIAL_LAYOUT.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(INITIAL_LAYOUT.edges);
+
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // ── derive active node ids for the current project ────────────────────────
+  const activeIds = useMemo<Set<string>>(
+    () =>
+      activeProject
+        ? new Set(projectSkillMap[activeProject] ?? [])
+        : new Set<string>(),
+    [activeProject]
+  );
+
+  // ── recolour nodes and edges whenever activeProject changes ───────────────
   useEffect(() => {
-    const centerX = 400;
-    const centerY = 300;
-    const radius = 200;
-    const angleStep = (2 * Math.PI) / skills.length;
+    setNodes((prev) =>
+      prev.map((node) => {
+        if (node.type !== "skill") return node;
+        // The SkillNode reads activeProject from the store directly,
+        // so we just need to trigger a re-render by updating a data key.
+        return { ...node, data: { ...node.data, _ts: Date.now() } };
+      })
+    );
 
-    const skillNodes: Node[] = skills.map((skill, i) => {
-      const angle = i * angleStep;
-      const x = centerX + radius * Math.cos(angle);
-      const y = centerY + radius * Math.sin(angle);
+    setEdges((prev) =>
+      prev.map((edge) => {
+        const sourceActive = activeIds.has(edge.source);
+        const targetActive = activeIds.has(edge.target);
+        const lit = sourceActive && targetActive;
 
-      const isHighlighted =
-        selectedProject && projectSkillMap[selectedProject]?.includes(skill.id);
+        const laneOfSource =
+          skills.find((s) => s.id === edge.source)?.lane ?? "concept";
+        const edgeColor = lit ? LANE_COLOR[laneOfSource] ?? "var(--accent)" : "var(--line)";
 
-      return {
-        id: skill.id,
-        type: "default",
-        position: { x, y },
-        data: {
-          label: skill.name,
-        },
-        style: {
-          background: isHighlighted ? "var(--accent)" : "var(--panel)",
-          color: isHighlighted ? "var(--bg)" : "var(--text)",
-          border: `1px solid ${isHighlighted ? "var(--accent)" : "var(--line)"}`,
-          padding: "8px 12px",
-          borderRadius: "4px",
-          fontSize: "12px",
-          fontFamily: "var(--font-jetbrains)",
-          boxShadow: isHighlighted ? "0 0 12px rgba(62, 230, 196, 0.5)" : "none",
-          transition: "all 0.3s ease",
-        },
-      };
-    });
+        return {
+          ...edge,
+          animated: lit,
+          style: {
+            stroke:          edgeColor,
+            strokeWidth:     lit ? 2 : 1.5,
+            strokeDasharray: lit ? "5 3" : "4 4",
+            opacity:         activeProject && !lit ? 0.18 : 0.75,
+            transition:      "all 0.3s ease",
+          },
+          markerEnd: {
+            type:   "arrowclosed" as const,
+            width:  10,
+            height: 10,
+            color:  edgeColor,
+          },
+        };
+      })
+    );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProject, activeIds]);
 
-    // Build edges between project skills
-    const skillEdges: Edge[] = [];
-    if (selectedProject && projectSkillMap[selectedProject]) {
-      const projectSkills = projectSkillMap[selectedProject];
-      for (let i = 0; i < projectSkills.length - 1; i++) {
-        skillEdges.push({
-          id: `${projectSkills[i]}-${projectSkills[i + 1]}`,
-          source: projectSkills[i],
-          target: projectSkills[i + 1],
-          type: "default",
-          animated: true,
-          style: { stroke: "var(--accent)", strokeWidth: 2 },
-        });
+  // ── fit view on first render ──────────────────────────────────────────────
+  useEffect(() => {
+    // Small delay lets the layout paint first
+    const t = setTimeout(() => fitView({ padding: 0.1, duration: 400 }), 120);
+    return () => clearTimeout(t);
+  }, [fitView]);
+
+  // ── tooltip on hover ──────────────────────────────────────────────────────
+  const handleNodeMouseEnter: NodeMouseHandler = useCallback((event, node) => {
+    if (node.type !== "skill") return;
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+
+    hoverTimerRef.current = setTimeout(() => {
+      const d = node.data as SkillNodeData;
+      setTooltip({
+        skillId: d.skillId,
+        label:   d.label,
+        lane:    d.lane,
+        level:   d.level as number,
+        usedIn:  d.usedIn as string[] | undefined,
+        x:       event.clientX,
+        y:       event.clientY,
+      });
+    }, 180);
+  }, []);
+
+  const handleNodeMouseLeave: NodeMouseHandler = useCallback(() => {
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    setTooltip(null);
+  }, []);
+
+  // ── node click → filter project list by skill ─────────────────────────────
+  const handleNodeClick: NodeMouseHandler = useCallback(
+    (_event, node) => {
+      if (node.type !== "skill") return;
+      setTooltip(null);
+      // Clicking while a project is active → no-op (project selection wins)
+      // Clicking while nothing is active → no-op for now
+      // (future: filter project cards by this skill)
+    },
+    []
+  );
+
+  // ── reset ─────────────────────────────────────────────────────────────────
+  const handleReset = useCallback(() => {
+    setSelectedProject(null);
+    fitView({ padding: 0.1, duration: 400 });
+  }, [setSelectedProject, fitView]);
+
+  // ── keyboard: space / enter on a node ────────────────────────────────────
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === "Escape") {
+        setSelectedProject(null);
       }
-    }
-
-    setNodes(skillNodes);
-    setEdges(skillEdges);
-  }, [selectedProject, setNodes, setEdges]);
+    },
+    [setSelectedProject]
+  );
 
   return (
-    <div className="w-1/4 bg-panel relative" role="region" aria-label="Skills architecture map">
-      <div className="absolute top-4 left-4 z-10 text-xs text-muted">
-        {selectedProject ? "Project Architecture" : "Technology Stack"}
-      </div>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        fitView
-        attributionPosition="bottom-left"
-        className="bg-panel"
-        proOptions={{ hideAttribution: true }}
+    <div
+      className="relative w-full h-full"
+      role="region"
+      aria-label="Skills architecture map"
+      onKeyDown={handleKeyDown}
+    >
+      {/* ── header bar ──────────────────────────────────────────────────── */}
+      <div
+        className="
+          absolute top-0 left-0 right-0 z-10
+          flex items-center justify-between
+          px-3 py-2
+          border-b border-[var(--line)]
+          bg-[var(--panel)]
+        "
+        style={{ height: 36 }}
       >
-        <Background color="var(--line)" gap={16} size={1} />
-        <Controls
-          style={{
-            background: "var(--panel)",
-            border: "1px solid var(--line)",
-          }}
-        />
-      </ReactFlow>
+        <span className="text-[10px] text-[var(--muted)] uppercase tracking-widest">
+          {activeProject
+            ? `Arch — ${projects.find((p) => p.id === activeProject)?.name ?? activeProject}`
+            : "Architecture Map"}
+        </span>
+
+        {activeProject && (
+          <button
+            onClick={handleReset}
+            className="
+              text-[10px] text-[var(--muted)]
+              hover:text-[var(--accent)]
+              border border-[var(--line)]
+              hover:border-[var(--accent)]
+              rounded px-2 py-0.5
+              transition-colors duration-150
+              focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]
+            "
+            aria-label="Reset architecture map selection"
+          >
+            reset
+          </button>
+        )}
+      </div>
+
+      {/* ── React Flow canvas ─────────────────────────────────────────── */}
+      <div
+        style={{ position: "absolute", inset: 0, top: 36 }}
+        aria-hidden="true"   // the custom nodes handle their own a11y
+      >
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          nodeTypes={NODE_TYPES}
+          onNodeMouseEnter={handleNodeMouseEnter}
+          onNodeMouseLeave={handleNodeMouseLeave}
+          onNodeClick={handleNodeClick}
+          fitView
+          minZoom={0.4}
+          maxZoom={2.5}
+          proOptions={{ hideAttribution: true }}
+          // Prevent accidental edge creation
+          connectOnClick={false}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          // Keep selection colour consistent with design system
+          selectionKeyCode="Shift"
+          style={{ background: "var(--bg)" }}
+        >
+          <Background
+            color="var(--line)"
+            gap={24}
+            size={1}
+            style={{ opacity: 0.4 }}
+          />
+        </ReactFlow>
+      </div>
+
+      {/* ── project pill shortcuts ────────────────────────────────────── */}
+      <ProjectPills activeProject={activeProject} setActiveProject={setSelectedProject} />
+
+      {/* ── hover tooltip (portal, outside ReactFlow clip) ───────────── */}
+      <NodeTooltip tooltip={tooltip} />
+
+      {/* ── tooltip fade-in keyframe (injected once) ─────────────────── */}
+      <style>{`
+        @keyframes tooltip-in {
+          from { opacity: 0; transform: translateY(-4px); }
+          to   { opacity: 1; transform: translateY(0);    }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+// ─── project pill shortcuts ───────────────────────────────────────────────────
+
+function ProjectPills({
+  activeProject,
+  setActiveProject,
+}: {
+  activeProject: string | null;
+  setActiveProject: (id: string | null) => void;
+}) {
+  return (
+    <div
+      className="
+        absolute bottom-3 left-0 right-0
+        flex justify-center gap-2 z-10
+        pointer-events-none
+      "
+    >
+      {projects.map((p) => {
+        const isActive = activeProject === p.id;
+        return (
+          <button
+            key={p.id}
+            onClick={() => setActiveProject(isActive ? null : p.id)}
+            aria-pressed={isActive}
+            aria-label={`${isActive ? "Deselect" : "Select"} ${p.name} to highlight its skills`}
+            className={`
+              pointer-events-auto
+              text-[10px] px-2.5 py-1 rounded
+              border transition-all duration-200
+              focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]
+              ${isActive
+                ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10"
+                : "border-[var(--line)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]"}
+            `}
+            style={{ fontFamily: "var(--font-jetbrains)" }}
+          >
+            {p.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── exported wrapper (ReactFlowProvider required) ────────────────────────────
+
+export default function LeftPane() {
+  return (
+    <div
+      className="bg-[var(--panel)] border-r border-[var(--line)] flex flex-col"
+      style={{ width: "clamp(260px, 28vw, 380px)", flexShrink: 0 }}
+    >
+      <ReactFlowProvider>
+        <LeftPaneInner />
+      </ReactFlowProvider>
     </div>
   );
 }
