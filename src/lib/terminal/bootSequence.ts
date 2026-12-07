@@ -1,0 +1,32 @@
+export const bootSequence = [
+  "\x1b[32m[OK]\x1b[0m Initializing mission-control systems...",
+  "\x1b[32m[OK]\x1b[0m Loading kernel modules",
+  "\x1b[32m[OK]\x1b[0m Mounting /dev/portfolio",
+  "\x1b[32m[OK]\x1b[0m Starting WebSocket daemon",
+  "\x1b[32m[OK]\x1b[0m Connecting to skills graph",
+  "\x1b[32m[OK]\x1b[0m Initializing telemetry stream",
+  "\x1b[33m[INFO]\x1b[0m Backend mode: mock (simulated telemetry)",
+  "",
+  "\x1b[1;36m╔═══════════════════════════════════════════════════╗\x1b[0m",
+  "\x1b[1;36m║                                                   ║\x1b[0m",
+  "\x1b[1;36m║            MISSION CONTROL v1.0.0                 ║\x1b[0m",
+  "\x1b[1;36m║         Developer Portfolio — Pranav Garg         ║\x1b[0m",
+  "\x1b[1;36m║                                                   ║\x1b[0m",
+  "\x1b[1;36m╚═══════════════════════════════════════════════════╝\x1b[0m",
+  "",
+];
+
+export const introText = [
+  "Hey, I'm Pranav — a full-stack developer who builds systems that scale.",
+  "",
+  "I've led production platforms serving thousands of users with 99.9% uptime,",
+  "optimized APIs to cut response times by 40%, and mentored teams of 20+ devs.",
+  "",
+  "Built RepoLens (static analysis for 300+ file repos with AI insights) and",
+  "UMS (modular REST API with fine-grained RBAC and Supabase integration).",
+  "",
+  "Currently Full-Stack Lead @ DevTeam IIITU, B.Tech IT at IIIT Una (8.04 CGPA).",
+  "",
+  "\x1b[33mType \x1b[36mhelp\x1b[33m to explore, or try \x1b[36mls projects\x1b[33m to see my work.\x1b[0m",
+  "",
+];
