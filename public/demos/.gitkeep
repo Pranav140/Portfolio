@@ -1,0 +1,2 @@
+# Drop .mp4 files here for real project demos
+# Update videoSrc in src/content/projects.ts to use them
