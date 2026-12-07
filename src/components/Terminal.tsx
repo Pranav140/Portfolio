@@ -1,5 +1,6 @@
 "use client";
 
+import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/store/useStore";
 import { CommandRegistry } from "@/lib/terminal/commandRegistry";
@@ -96,7 +97,7 @@ export default function Terminal() {
     // Dynamic import keeps the heavy xterm bundle out of SSR
     import("@xterm/xterm").then(async ({ Terminal: XTermClass }) => {
       const { FitAddon }   = await import("@xterm/addon-fit");
-      await import("@xterm/xterm/css/xterm.css");
+      // CSS imported at top level to avoid type error with dynamic import
 
       if (!containerRef.current) return; // component may have unmounted
 
@@ -140,7 +141,7 @@ export default function Terminal() {
 
       termRef.current     = term;
       fitRef.current      = fit;
-      registryRef.current = new CommandRegistry(term);
+      registryRef.current = new CommandRegistry();
 
       // ── input handler ────────────────────────────────────────────────────────
       term.onData((data) => {
