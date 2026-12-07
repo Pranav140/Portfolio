@@ -1,45 +1,87 @@
+/**
+ * useStore.ts — Zustand global store for Mission Control.
+ *
+ * Uses the subscribeWithSelector middleware so the Terminal component
+ * can subscribe to terminalHistory changes without causing re-renders.
+ */
 import { create } from "zustand";
+import { subscribeWithSelector } from "zustand/middleware";
 
-export type View = "projects" | "skills" | "experience" | "about" | "contact";
+export type View =
+  | "projects"
+  | "skills"
+  | "experience"
+  | "about"
+  | "contact";
 
-interface StoreState {
-  // Current active view
-  currentView: View;
+export interface StoreState {
+  // ── navigation ──────────────────────────────────────────────────────────────
+  currentView:    View;
   setCurrentView: (view: View) => void;
 
-  // Selected project (for skills map highlighting)
-  selectedProject: string | null;
-  setSelectedProject: (projectId: string | null) => void;
+  // ── project selection (drives architecture map highlights) ──────────────────
+  activeProject:    string | null;
+  setSelectedProject: (id: string | null) => void;
 
-  // Terminal command history
+  // ── selected nodes in the React Flow graph ──────────────────────────────────
+  selectedNodes:    string[];
+  setSelectedNodes: (ids: string[]) => void;
+  toggleNode:       (id: string) => void;
+
+  // ── terminal history (last 100 commands) ───────────────────────────────────
   terminalHistory: string[];
-  addToHistory: (command: string) => void;
+  addToHistory:    (cmd: string) => void;
+  clearHistory:    () => void;
 
-  // WebSocket connection status
+  // ── WebSocket / telemetry ───────────────────────────────────────────────────
   wsConnected: boolean;
-  setWsConnected: (connected: boolean) => void;
+  setWsConnected: (v: boolean) => void;
 
-  // Telemetry mode (mock vs real)
-  isMockMode: boolean;
-  setMockMode: (isMock: boolean) => void;
+  isMockMode:  boolean;
+  setMockMode: (v: boolean) => void;
+
+  // ── view mode (workspace layout) ───────────────────────────────────────────
+  viewMode:    "split" | "terminal" | "map";
+  setViewMode: (m: "split" | "terminal" | "map") => void;
 }
 
-export const useStore = create<StoreState>((set) => ({
-  currentView: "projects",
-  setCurrentView: (view) => set({ currentView: view }),
+export const useStore = create<StoreState>()(
+  subscribeWithSelector((set) => ({
+    // navigation
+    currentView:    "projects",
+    setCurrentView: (view)  => set({ currentView: view }),
 
-  selectedProject: null,
-  setSelectedProject: (projectId) => set({ selectedProject: projectId }),
+    // project
+    activeProject:      null,
+    setSelectedProject: (id) => set({ activeProject: id }),
 
-  terminalHistory: [],
-  addToHistory: (command) =>
-    set((state) => ({
-      terminalHistory: [...state.terminalHistory, command].slice(-50), // Keep last 50
-    })),
+    // nodes
+    selectedNodes:    [],
+    setSelectedNodes: (ids) => set({ selectedNodes: ids }),
+    toggleNode: (id) =>
+      set((s) => ({
+        selectedNodes: s.selectedNodes.includes(id)
+          ? s.selectedNodes.filter((n) => n !== id)
+          : [...s.selectedNodes, id],
+      })),
 
-  wsConnected: false,
-  setWsConnected: (connected) => set({ wsConnected: connected }),
+    // history
+    terminalHistory: [],
+    addToHistory: (cmd) =>
+      set((s) => ({
+        terminalHistory: [...s.terminalHistory, cmd].slice(-100),
+      })),
+    clearHistory: () => set({ terminalHistory: [] }),
 
-  isMockMode: true, // Default to mock until backend confirms real mode
-  setMockMode: (isMock) => set({ isMockMode: isMock }),
-}));
+    // ws
+    wsConnected: false,
+    setWsConnected: (v) => set({ wsConnected: v }),
+
+    isMockMode:  true,
+    setMockMode: (v) => set({ isMockMode: v }),
+
+    // layout
+    viewMode:    "split",
+    setViewMode: (m) => set({ viewMode: m }),
+  }))
+);
