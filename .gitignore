@@ -39,3 +39,7 @@ prisma/dev.db-journal
 
 # server
 /server/dist
+
+# IDE
+.vscode
+.idea
