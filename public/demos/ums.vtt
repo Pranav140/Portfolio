@@ -1,0 +1,22 @@
+WEBVTT
+Kind: captions
+Language: en
+
+NOTE
+Placeholder caption file for UMS demo.
+Replace this file when real video is available.
+
+00:00:00.000 --> 00:00:02.000
+[UMS demo — real video not yet available]
+
+00:00:02.000 --> 00:00:05.000
+POST /api/auth/login — JWT cookie issued...
+
+00:00:05.000 --> 00:00:09.000
+RBAC middleware checking role permissions...
+
+00:00:09.000 --> 00:00:13.000
+Uploading document to Supabase storage...
+
+00:00:13.000 --> 00:00:16.000
+Gemini analytics computing engagement trends...

@@ -1,0 +1,22 @@
+WEBVTT
+Kind: captions
+Language: en
+
+NOTE
+Placeholder caption file for RepoLens demo.
+Replace this file when real video is available.
+
+00:00:00.000 --> 00:00:02.000
+[RepoLens demo — real video not yet available]
+
+00:00:02.000 --> 00:00:05.000
+Cloning repository and scanning files...
+
+00:00:05.000 --> 00:00:09.000
+Building dependency graph with DFS/BFS...
+
+00:00:09.000 --> 00:00:13.000
+Computing Blast Radius risk scores...
+
+00:00:13.000 --> 00:00:16.000
+Gemini AI generating insights...
