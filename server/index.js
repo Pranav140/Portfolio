@@ -271,7 +271,55 @@ wss.on("connection", async (ws, req) => {
   ws.on("error", (e) => console.error(`[WS] Error (${ip}):`, e.message));
 });
 
-// ─── start ────────────────────────────────────────────────────────────────────
+// Contact message endpoint (Prisma + Redis rate-limit)
+app.post("/api/contact", async (req, res) => {
+  const { name, email, message } = req.body ?? {};
+
+  // Validate
+  if (!name?.trim() || !email?.trim() || !message?.trim()) {
+    return res.status(400).json({ error: "name, email, and message are required" });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: "invalid email address" });
+  }
+  if (message.trim().length > 2000) {
+    return res.status(400).json({ error: "message must be under 2000 characters" });
+  }
+
+  // Rate-limit: 3 messages per IP per hour
+  const ip = req.socket?.remoteAddress ?? "unknown";
+  if (redis) {
+    try {
+      const key = `rl:contact:${ip}`;
+      const cnt = await redis.incr(key);
+      if (cnt === 1) await redis.pexpire(key, 3_600_000);
+      if (cnt > 3) {
+        return res.status(429).json({ error: "Too many messages. Try again in an hour." });
+      }
+    } catch { /* Redis down — allow through */ }
+  }
+
+  // Persist via Prisma (env-gated)
+  if (process.env.DATABASE_URL) {
+    try {
+      const { PrismaClient } = require("@prisma/client");
+      const prisma = new PrismaClient();
+      await prisma.contactMessage.create({
+        data: { name: name.trim(), email: email.trim(), message: message.trim(), ip },
+      });
+      await prisma.$disconnect();
+    } catch (err) {
+      console.error("[CONTACT] Prisma error:", err);
+      // Don't surface DB errors to the client — log and continue
+    }
+  } else {
+    console.log(`[CONTACT] (no DB) ${name} <${email}>: ${message.slice(0, 60)}…`);
+  }
+
+  res.json({ ok: true, message: "Message received. I'll get back to you soon." });
+});
+
+
 
 server.listen(PORT, () => {
   console.log(`[SERVER] http://localhost:${PORT}  ws://localhost:${PORT}`);
