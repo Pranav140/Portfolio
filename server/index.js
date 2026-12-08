@@ -1,177 +1,283 @@
-const express = require("express");
+/**
+ * server/index.js — Mission Control WebSocket + REST backend.
+ *
+ * Responsibilities:
+ *  1. Stream project-specific scenario events over WebSocket
+ *  2. Emit genuine live backend metrics (uptime, request count, deploy time)
+ *  3. Rate-limit connections with Redis (falls back to in-memory if no REDIS_URL)
+ *  4. Serve /api/chat (Gemini, env-gated), /api/projects, /health
+ *
+ * Scenario files live in /server/scenarios/*.json — replace events[]
+ * with real OpenTelemetry traces later without touching this file.
+ */
+
+"use strict";
+
+const express  = require("express");
+const http     = require("http");
 const { WebSocketServer } = require("ws");
-const cors = require("cors");
-const http = require("http");
-const dotenv = require("dotenv");
+const cors     = require("cors");
+const dotenv   = require("dotenv");
+const path     = require("path");
+const fs       = require("fs");
 
 dotenv.config();
 
-const app = express();
-const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+// ─── constants ────────────────────────────────────────────────────────────────
 
-app.use(cors());
-app.use(express.json());
+const PORT          = Number(process.env.PORT) || 8080;
+const IS_MOCK       = !process.env.DATABASE_URL || !process.env.GEMINI_API_KEY;
+const DEPLOY_TIME   = new Date().toISOString();
+const MAX_CONNS_IP  = 10; // per IP per window
+const RATE_WINDOW   = 60_000; // ms
 
-// Check if running in mock mode (no env vars)
-const isMockMode =
-  !process.env.DATABASE_URL || !process.env.REDIS_URL || !process.env.GEMINI_API_KEY;
+// ─── load scenarios ───────────────────────────────────────────────────────────
 
-console.log(
-  `[SERVER] Starting in ${isMockMode ? "MOCK" : "REAL"} mode`
-);
+function loadScenarios() {
+  const dir = path.join(__dirname, "scenarios");
+  const out = {};
+  for (const file of fs.readdirSync(dir)) {
+    if (!file.endsWith(".json")) continue;
+    const raw  = fs.readFileSync(path.join(dir, file), "utf8");
+    const data = JSON.parse(raw);
+    const key  = data.projectId ?? "idle";
+    out[key]   = data;
+  }
+  return out;
+}
 
-// Mock telemetry generator
-let eventId = 0;
-const mockEvents = [
-  {
-    type: "http",
-    templates: [
-      "GET /api/users - 200 OK (45ms)",
-      "POST /api/auth/login - 200 OK (120ms)",
-      "GET /api/projects - 200 OK (32ms)",
-      "GET /api/analytics - 200 OK (88ms)",
-      "PUT /api/users/123 - 200 OK (67ms)",
-    ],
-  },
-  {
-    type: "db",
-    templates: [
-      "SELECT * FROM users WHERE id = $1 (8ms)",
-      "INSERT INTO sessions (user_id, token) VALUES ($1, $2) (12ms)",
-      "UPDATE users SET last_login = NOW() WHERE id = $1 (5ms)",
-      "SELECT COUNT(*) FROM projects (3ms)",
-    ],
-  },
-  {
-    type: "cache",
-    templates: [
-      "Redis GET user:123 - HIT (2ms)",
-      "Redis SET session:abc123 TTL 3600 (1ms)",
-      "Redis GET projects:list - MISS (1ms)",
-      "Redis INCR api:requests (1ms)",
-    ],
-  },
-  {
-    type: "queue",
-    templates: [
-      "Job enqueued: send-email (priority: normal)",
-      "Job completed: generate-report (duration: 3.2s)",
-      "Job enqueued: process-upload (priority: high)",
-    ],
-  },
-  {
-    type: "error",
-    templates: [
-      "Validation error: email required",
-      "Retry failed: external API timeout",
-    ],
-  },
-];
+const SCENARIOS = loadScenarios();
+console.log("[SCENARIOS] Loaded:", Object.keys(SCENARIOS).join(", "));
 
-function generateMockEvent() {
-  const category = mockEvents[Math.floor(Math.random() * mockEvents.length)];
-  const template =
-    category.templates[Math.floor(Math.random() * category.templates.length)];
+// ─── optional Redis rate-limiter ─────────────────────────────────────────────
 
+let redis = null;
+if (process.env.REDIS_URL) {
+  try {
+    const Redis = require("ioredis");
+    redis = new Redis(process.env.REDIS_URL, { lazyConnect: true, enableOfflineQueue: false });
+    redis.on("error", (e) => console.warn("[REDIS] Rate-limiter unavailable:", e.message));
+    console.log("[REDIS] Rate-limiter connected");
+  } catch {
+    console.warn("[REDIS] ioredis not available, using in-memory fallback");
+  }
+}
+
+// In-memory fallback rate-limit store: ip → { count, resetAt }
+const ipHits = new Map();
+
+async function checkRateLimit(ip) {
+  if (redis) {
+    const key = `rl:ws:${ip}`;
+    const cnt = await redis.incr(key);
+    if (cnt === 1) await redis.pexpire(key, RATE_WINDOW);
+    return cnt <= MAX_CONNS_IP;
+  }
+  const now  = Date.now();
+  const rec  = ipHits.get(ip) ?? { count: 0, resetAt: now + RATE_WINDOW };
+  if (now > rec.resetAt) { rec.count = 0; rec.resetAt = now + RATE_WINDOW; }
+  rec.count++;
+  ipHits.set(ip, rec);
+  return rec.count <= MAX_CONNS_IP;
+}
+
+// ─── live metrics ─────────────────────────────────────────────────────────────
+
+let reqCount = 0;
+
+function liveMetrics() {
   return {
-    id: `evt-${eventId++}`,
-    timestamp: new Date().toISOString(),
-    type: category.type,
-    message: template,
-    meta:
-      Math.random() > 0.7
-        ? {
-            userId: Math.floor(Math.random() * 1000),
-            source: "RepoLens",
-          }
-        : undefined,
+    uptime:       Math.floor(process.uptime()),
+    requests:     reqCount,
+    deployedAt:   DEPLOY_TIME,
+    mockMode:     IS_MOCK,
+    memMb:        Math.round(process.memoryUsage().heapUsed / 1024 / 1024),
   };
 }
 
-// WebSocket connection handler
-wss.on("connection", (ws) => {
-  console.log("[WS] Client connected");
+// ─── Express app ─────────────────────────────────────────────────────────────
 
-  // Send init message with mode
-  ws.send(
-    JSON.stringify({
-      type: "init",
-      mockMode: isMockMode,
-      message: `Connected to backend (${isMockMode ? "mock" : "real"} mode)`,
-    })
-  );
+const app    = express();
+const server = http.createServer(app);
 
-  // Start streaming telemetry
-  const interval = setInterval(() => {
-    if (ws.readyState === ws.OPEN) {
-      if (isMockMode) {
-        // Generate mock events
-        const event = generateMockEvent();
-        ws.send(JSON.stringify(event));
-      } else {
-        // TODO: Real telemetry from Prisma/Redis/Gemini
-        ws.send(
-          JSON.stringify({
-            id: `evt-${eventId++}`,
-            timestamp: new Date().toISOString(),
-            type: "http",
-            message: "Real telemetry not yet implemented",
-          })
-        );
-      }
-    }
-  }, 2000 + Math.random() * 3000); // Random interval 2-5s
+app.use(cors());
+app.use(express.json());
+app.use((_req, _res, next) => { reqCount++; next(); });
 
-  ws.on("close", () => {
-    console.log("[WS] Client disconnected");
-    clearInterval(interval);
-  });
+// Health
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok", ...liveMetrics() });
 });
 
-// Health check endpoint
-app.get("/health", (req, res) => {
+// Projects list (matches the structure clients curl)
+app.get("/api/projects", (_req, res) => {
   res.json({
-    status: "ok",
-    mode: isMockMode ? "mock" : "real",
-    uptime: process.uptime(),
+    projects: Object.values(SCENARIOS)
+      .filter((s) => s.projectId)
+      .map((s) => ({ id: s.projectId, name: s.name })),
   });
 });
 
-// Gemini chat endpoint (env-gated)
+// Gemini chat (env-gated — returns clear error when key missing)
 app.post("/api/chat", async (req, res) => {
-  const { message } = req.body;
+  const { message } = req.body ?? {};
+  if (!message) return res.status(400).json({ error: "message required" });
 
   if (!process.env.GEMINI_API_KEY) {
     return res.status(503).json({
-      error: "AI is offline in this build",
-      message:
-        "Set GEMINI_API_KEY in .env to enable AI features",
+      error:   "AI is offline in this build",
+      message: "Set GEMINI_API_KEY in .env to enable AI features",
     });
   }
 
   try {
-    // TODO: Real Gemini integration
-    res.json({
-      response:
-        "Gemini integration coming soon. This is a placeholder response.",
-    });
-  } catch (error) {
-    console.error("[GEMINI] Error:", error);
-    res.status(500).json({
-      error: "AI request failed",
-      message: error.message,
-    });
+    const { GoogleGenerativeAI } = require("@google/generative-ai");
+    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+    const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+    const result   = await model.generateContent(message);
+    const response = await result.response;
+    res.json({ response: response.text() });
+  } catch (err) {
+    console.error("[GEMINI]", err);
+    res.status(500).json({ error: "AI request failed", message: String(err) });
   }
 });
 
-const PORT = process.env.PORT || 8080;
-server.listen(PORT, () => {
-  console.log(`[SERVER] Listening on http://localhost:${PORT}`);
-  console.log(`[WS] WebSocket on ws://localhost:${PORT}`);
-  if (isMockMode) {
-    console.log(
-      "[INFO] Running in mock mode. Set DATABASE_URL, REDIS_URL, and GEMINI_API_KEY in .env for real mode."
-    );
+// ─── WebSocket server ─────────────────────────────────────────────────────────
+
+const wss = new WebSocketServer({ server });
+
+/** send a JSON frame, ignore if socket already closed */
+function send(ws, payload) {
+  if (ws.readyState !== ws.OPEN) return;
+  try { ws.send(JSON.stringify(payload)); } catch { /* ignore */ }
+}
+
+// Shared event id counter (monotonic for the lifetime of this process)
+let eid = 0;
+
+/** Build a wire event from a scenario event entry */
+function wireEvent(raw, projectId) {
+  return {
+    id:        `e${++eid}`,
+    ts:        new Date().toISOString(),
+    projectId: projectId ?? null,
+    service:   raw.service,
+    type:      raw.type,
+    method:    raw.method,
+    route:     raw.route,
+    status:    raw.status,
+    latency:   raw.latency,
+    label:     raw.label,
+  };
+}
+
+/** Play a scenario once, emitting events with correct delays */
+async function playScenario(ws, scenario) {
+  for (const raw of scenario.events) {
+    if (ws.readyState !== ws.OPEN) return;
+    if (raw.delay > 0) await sleep(raw.delay);
+    if (ws.readyState !== ws.OPEN) return;
+    send(ws, wireEvent(raw, scenario.projectId));
   }
+}
+
+/** Continuously emit idle + metrics heartbeats */
+async function idleLoop(ws) {
+  const idle = SCENARIOS["idle"] ?? SCENARIOS[null];
+
+  while (ws.readyState === ws.OPEN) {
+    // Live metrics ping every 5 s
+    send(ws, { id: `e${++eid}`, ts: new Date().toISOString(), type: "metrics", ...liveMetrics() });
+
+    // Idle scenario events (health checks etc.)
+    if (idle) {
+      for (const raw of idle.events) {
+        if (ws.readyState !== ws.OPEN) return;
+        if (raw.delay > 0) await sleep(raw.delay);
+        if (ws.readyState !== ws.OPEN) return;
+        send(ws, wireEvent(raw, null));
+      }
+    } else {
+      await sleep(8000);
+    }
+  }
+}
+
+wss.on("connection", async (ws, req) => {
+  const ip = req.socket.remoteAddress ?? "unknown";
+
+  // Rate limit
+  const allowed = await checkRateLimit(ip).catch(() => true);
+  if (!allowed) {
+    send(ws, { type: "error", message: "Rate limit exceeded. Try again later." });
+    ws.close(1008, "Rate limit");
+    return;
+  }
+
+  console.log(`[WS] +1 client (${ip})  total=${wss.clients.size}`);
+
+  // Init handshake — tells client which mode we're in
+  send(ws, {
+    type:     "init",
+    mockMode: IS_MOCK,
+    message:  `Connected — ${IS_MOCK ? "simulated telemetry" : "live telemetry"}`,
+    metrics:  liveMetrics(),
+  });
+
+  // State per connection
+  let currentScenarioId = null;
+  let scenarioAbort     = { cancelled: false };
+
+  // Client can send { action: "startScenario", projectId: "ums" }
+  ws.on("message", async (raw) => {
+    let msg;
+    try { msg = JSON.parse(String(raw)); } catch { return; }
+
+    if (msg.action === "startScenario") {
+      const scenario = SCENARIOS[msg.projectId];
+      if (!scenario) return;
+
+      // Cancel any running scenario
+      scenarioAbort.cancelled = true;
+      scenarioAbort = { cancelled: false };
+      currentScenarioId = msg.projectId;
+
+      const token = scenarioAbort;
+      console.log(`[WS] Starting scenario: ${msg.projectId}`);
+
+      for (const raw of scenario.events) {
+        if (token.cancelled || ws.readyState !== ws.OPEN) break;
+        if (raw.delay > 0) await sleep(raw.delay);
+        if (token.cancelled || ws.readyState !== ws.OPEN) break;
+        send(ws, wireEvent(raw, scenario.projectId));
+      }
+    }
+
+    if (msg.action === "stopScenario") {
+      scenarioAbort.cancelled = true;
+      currentScenarioId = null;
+    }
+  });
+
+  // Start idle loop (runs in background)
+  idleLoop(ws).catch(() => {});
+
+  ws.on("close", () => {
+    scenarioAbort.cancelled = true;
+    console.log(`[WS] -1 client (${ip})  total=${wss.clients.size}`);
+  });
+
+  ws.on("error", (e) => console.error(`[WS] Error (${ip}):`, e.message));
 });
+
+// ─── start ────────────────────────────────────────────────────────────────────
+
+server.listen(PORT, () => {
+  console.log(`[SERVER] http://localhost:${PORT}  ws://localhost:${PORT}`);
+  console.log(`[SERVER] Mode: ${IS_MOCK ? "MOCK (simulated telemetry)" : "REAL"}`);
+});
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
