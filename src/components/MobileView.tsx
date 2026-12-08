@@ -46,28 +46,18 @@ export default function MobileView() {
             <p className="text-sm text-muted mb-2">{about.title}</p>
             <p className="text-sm text-muted mb-4">{about.education}</p>
             <div className="space-y-2 mb-4">
-              {about.bio.map((p, i) => (
+              {about.intro.map((p, i) => (
                 <p key={i} className="text-sm">
                   {p}
                 </p>
               ))}
             </div>
             <div className="mb-4">
-              <h3 className="text-sm font-display text-accent mb-2">Achievements</h3>
-              <ul className="space-y-1">
-                {about.achievements.map((a, i) => (
-                  <li key={i} className="text-sm text-muted">
-                    • {a}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div>
               <h3 className="text-sm font-display text-accent mb-2">Contributions</h3>
               <ul className="space-y-1">
                 {about.contributions.map((c, i) => (
                   <li key={i} className="text-sm text-muted">
-                    • {c}
+                    • {c.label}
                   </li>
                 ))}
               </ul>
@@ -117,7 +107,7 @@ export default function MobileView() {
                 </p>
                 <p className="text-xs text-muted mb-2">{exp.period}</p>
                 <ul className="space-y-1">
-                  {exp.highlights.map((h, i) => (
+                  {exp.commits.flatMap((c) => c.diff).slice(0, 4).map((h, i) => (
                     <li key={i} className="text-sm text-muted">
                       • {h}
                     </li>

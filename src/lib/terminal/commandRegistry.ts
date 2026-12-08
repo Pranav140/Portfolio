@@ -246,8 +246,8 @@ export class CommandRegistry {
           );
           term.writeln(`  \x1b[2m${exp.location}  ·  ${exp.period}\x1b[0m`);
           term.writeln("");
-          for (const h of exp.highlights) {
-            term.writeln(`    \x1b[32m•\x1b[0m ${h}`);
+          for (const commit of exp.commits) {
+            term.writeln(`    \x1b[33m${commit.hash}\x1b[0m  ${commit.subject}`);
           }
         }
       },
@@ -292,7 +292,7 @@ export class CommandRegistry {
         term.writeln(`\x1b[1;36m${about.name}\x1b[0m`);
         term.writeln(`\x1b[2m${about.title}  ·  ${about.education}\x1b[0m`);
         term.writeln("");
-        for (const p of about.bio) {
+        for (const p of about.intro) {
           term.writeln(`  ${p}`);
           term.writeln("");
         }
@@ -320,16 +320,19 @@ export class CommandRegistry {
       description: "Achievements and leadership",
       usage: "achievements",
       handler: (_p, term) => {
+        // Import achievements from experience content
+        const { achievements } = require("@/content/experience");
         term.writeln("\x1b[1;36mAchievements\x1b[0m");
         term.writeln("");
-        for (const a of about.achievements) {
-          term.writeln(`  \x1b[33m★\x1b[0m  ${a}`);
+        for (const a of achievements) {
+          term.writeln(`  \x1b[33m★\x1b[0m  \x1b[36m${a.tag}\x1b[0m  ${a.title}`);
+          term.writeln(`     \x1b[2m${a.subtitle}\x1b[0m`);
         }
         term.writeln("");
         term.writeln("\x1b[1;36mOpen-source & Contributions\x1b[0m");
         term.writeln("");
         for (const c of about.contributions) {
-          term.writeln(`  \x1b[32m✓\x1b[0m  ${c}`);
+          term.writeln(`  \x1b[32m✓\x1b[0m  ${c.label}`);
         }
       },
     });
