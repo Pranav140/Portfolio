@@ -33,7 +33,11 @@ export interface StoreState {
   addToHistory:    (cmd: string) => void;
   clearHistory:    () => void;
 
-  // ── WebSocket / telemetry ───────────────────────────────────────────────────
+  // ── pulsed nodes — set by RightPane when an event touches a service ────────
+  pulsedNodes:    Set<string>;
+  pulseNode:      (id: string) => void;
+  clearPulse:     (id: string) => void;
+
   wsConnected: boolean;
   setWsConnected: (v: boolean) => void;
 
@@ -72,6 +76,17 @@ export const useStore = create<StoreState>()(
         terminalHistory: [...s.terminalHistory, cmd].slice(-100),
       })),
     clearHistory: () => set({ terminalHistory: [] }),
+
+    // pulsed nodes
+    pulsedNodes: new Set<string>(),
+    pulseNode: (id) =>
+      set((s) => ({ pulsedNodes: new Set([...s.pulsedNodes, id]) })),
+    clearPulse: (id) =>
+      set((s) => {
+        const next = new Set(s.pulsedNodes);
+        next.delete(id);
+        return { pulsedNodes: next };
+      }),
 
     // ws
     wsConnected: false,
