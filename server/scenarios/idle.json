@@ -1,0 +1,46 @@
+{
+  "projectId": null,
+  "name": "Portfolio backend — idle heartbeat",
+  "events": [
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "GET",
+      "route":    "/health",
+      "status":   200,
+      "latency":  3,
+      "label":    "GET /health — 200 OK",
+      "delay":    0
+    },
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "GET",
+      "route":    "/api/projects",
+      "status":   200,
+      "latency":  18,
+      "label":    "GET /api/projects — 200 OK",
+      "delay":    4000
+    },
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "GET",
+      "route":    "/health",
+      "status":   200,
+      "latency":  2,
+      "label":    "GET /health — 200 OK",
+      "delay":    8000
+    },
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "GET",
+      "route":    "/api/projects",
+      "status":   200,
+      "latency":  14,
+      "label":    "GET /api/projects — 200 OK",
+      "delay":    6000
+    }
+  ]
+}

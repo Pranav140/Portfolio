@@ -1,0 +1,126 @@
+{
+  "projectId": "ums",
+  "name": "UMS — faculty login + document upload flow",
+  "events": [
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "POST",
+      "route":    "/api/auth/login",
+      "status":   200,
+      "latency":  118,
+      "label":    "POST /api/auth/login",
+      "delay":    0
+    },
+    {
+      "service":  "rbac",
+      "type":     "infra",
+      "method":   "CHECK",
+      "route":    "auth.login",
+      "status":   0,
+      "latency":  3,
+      "label":    "RBAC — resolve role: faculty",
+      "delay":    120
+    },
+    {
+      "service":  "postgresql",
+      "type":     "db",
+      "method":   "SELECT",
+      "route":    "users WHERE email = $1",
+      "status":   0,
+      "latency":  9,
+      "label":    "Prisma — SELECT users WHERE email",
+      "delay":    80
+    },
+    {
+      "service":  "redis",
+      "type":     "cache",
+      "method":   "SET",
+      "route":    "session:f8a3c1 TTL 3600",
+      "status":   0,
+      "latency":  2,
+      "label":    "Redis SET session token (TTL 3600s)",
+      "delay":    30
+    },
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "GET",
+      "route":    "/api/users?role=faculty",
+      "status":   200,
+      "latency":  44,
+      "label":    "GET /api/users?role=faculty",
+      "delay":    900
+    },
+    {
+      "service":  "redis",
+      "type":     "cache",
+      "method":   "GET",
+      "route":    "users:role:faculty",
+      "status":   0,
+      "latency":  1,
+      "label":    "Redis GET users:role:faculty — HIT",
+      "delay":    50
+    },
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "POST",
+      "route":    "/api/documents/upload",
+      "status":   201,
+      "latency":  87,
+      "label":    "POST /api/documents/upload",
+      "delay":    1200
+    },
+    {
+      "service":  "supabase",
+      "type":     "infra",
+      "method":   "PUT",
+      "route":    "storage/v1/object/docs/syllabus.pdf",
+      "status":   200,
+      "latency":  23,
+      "label":    "Supabase Storage — upload (CDN 23ms)",
+      "delay":    90
+    },
+    {
+      "service":  "postgresql",
+      "type":     "db",
+      "method":   "INSERT",
+      "route":    "documents (user_id, storage_key, mime_type)",
+      "status":   0,
+      "latency":  7,
+      "label":    "Prisma — INSERT documents",
+      "delay":    30
+    },
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "GET",
+      "route":    "/api/analytics/engagement",
+      "status":   200,
+      "latency":  210,
+      "label":    "GET /api/analytics/engagement",
+      "delay":    1500
+    },
+    {
+      "service":  "gemini",
+      "type":     "ai",
+      "method":   "GENERATE",
+      "route":    "gemini-pro engagement-summary",
+      "status":   200,
+      "latency":  198,
+      "label":    "Gemini — engagement trend: +15 %",
+      "delay":    80
+    },
+    {
+      "service":  "redis",
+      "type":     "cache",
+      "method":   "SET",
+      "route":    "analytics:engagement TTL 300",
+      "status":   0,
+      "latency":  1,
+      "label":    "Redis SET analytics cache (TTL 300s)",
+      "delay":    210
+    }
+  ]
+}

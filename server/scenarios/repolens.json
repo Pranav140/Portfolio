@@ -1,0 +1,126 @@
+{
+  "projectId": "repolens",
+  "name": "RepoLens — full repo analysis flow",
+  "events": [
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "POST",
+      "route":    "/api/analyze",
+      "status":   202,
+      "latency":  34,
+      "label":    "POST /api/analyze (repo: pranav140/repolens)",
+      "delay":    0
+    },
+    {
+      "service":  "github",
+      "type":     "infra",
+      "method":   "GET",
+      "route":    "api.github.com/repos/pranav140/repolens/git/trees",
+      "status":   200,
+      "latency":  312,
+      "label":    "GitHub API — fetch file tree (347 files)",
+      "delay":    80
+    },
+    {
+      "service":  "nodejs",
+      "type":     "infra",
+      "method":   "PARSE",
+      "route":    "AST walk — 347 files",
+      "status":   0,
+      "latency":  1840,
+      "label":    "AST parser — 347 files (Acorn)",
+      "delay":    320
+    },
+    {
+      "service":  "nodejs",
+      "type":     "infra",
+      "method":   "GRAPH",
+      "route":    "DFS/BFS — build dependency graph",
+      "status":   0,
+      "latency":  290,
+      "label":    "Graph engine — 1,243 nodes  891 edges",
+      "delay":    1850
+    },
+    {
+      "service":  "mongodb",
+      "type":     "db",
+      "method":   "INSERT",
+      "route":    "analysis_cache",
+      "status":   0,
+      "latency":  12,
+      "label":    "MongoDB — cache graph result",
+      "delay":    300
+    },
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "GET",
+      "route":    "/api/analyze/:id/circular",
+      "status":   200,
+      "latency":  28,
+      "label":    "GET circular imports — 3 found",
+      "delay":    400
+    },
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "GET",
+      "route":    "/api/analyze/:id/complexity",
+      "status":   200,
+      "latency":  19,
+      "label":    "GET complexity — avg 4.2  max 18",
+      "delay":    200
+    },
+    {
+      "service":  "nodejs",
+      "type":     "infra",
+      "method":   "SCORE",
+      "route":    "blast-radius — all modules",
+      "status":   0,
+      "latency":  145,
+      "label":    "Blast Radius scorer — 347 scores",
+      "delay":    250
+    },
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "GET",
+      "route":    "/api/analyze/:id/cve",
+      "status":   200,
+      "latency":  440,
+      "label":    "GET CVE scan — 2 moderate (OSV API)",
+      "delay":    800
+    },
+    {
+      "service":  "gemini",
+      "type":     "ai",
+      "method":   "GENERATE",
+      "route":    "gemini-pro pr-impact-summary",
+      "status":   200,
+      "latency":  876,
+      "label":    "Gemini — PR impact analysis complete",
+      "delay":    500
+    },
+    {
+      "service":  "mongodb",
+      "type":     "db",
+      "method":   "UPDATE",
+      "route":    "analysis_cache SET gemini_summary",
+      "status":   0,
+      "latency":  8,
+      "label":    "MongoDB — persist AI insights",
+      "delay":    880
+    },
+    {
+      "service":  "express",
+      "type":     "http",
+      "method":   "GET",
+      "route":    "/api/analyze/:id/report",
+      "status":   200,
+      "latency":  22,
+      "label":    "GET report — ready (Blast Radius: 6.3)",
+      "delay":    300
+    }
+  ]
+}
