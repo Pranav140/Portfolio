@@ -104,9 +104,20 @@ app.use(cors());
 app.use(express.json());
 app.use((_req, _res, next) => { reqCount++; next(); });
 
-// Health
+// Health — used by Render/Fly/Docker health checks
 app.get("/health", (_req, res) => {
-  res.json({ status: "ok", ...liveMetrics() });
+  res.json({
+    status:  "ok",
+    uptime:  Math.floor(process.uptime()),
+    requests: reqCount,
+    deployedAt: DEPLOY_TIME,
+    mockMode: IS_MOCK,
+    services: {
+      database: !!process.env.DATABASE_URL,
+      redis:    !!redis,
+      gemini:  !!process.env.GEMINI_API_KEY,
+    },
+  });
 });
 
 // Projects list (matches the structure clients curl)

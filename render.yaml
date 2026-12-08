@@ -1,0 +1,42 @@
+# ── Render deployment (backend with WebSocket support) ───────────────────────
+# Render natively supports WebSockets on its Node service — no extra config
+# needed beyond the health check path. Deploy with:
+#   render blueprint launch (or connect the repo in the Render dashboard)
+
+services:
+  - type: web
+    name: mission-control-api
+    runtime: node
+    plan: starter
+    region: oregon
+    branch: main
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        sync: false          # set in Render dashboard → Postgres internal URL
+      - key: REDIS_URL
+        sync: false          # Render Redis internal URL
+      - key: GEMINI_API_KEY
+        sync: false          # optional — enables /api/chat
+      - key: ORIGIN
+        sync: false          # your Vercel frontend URL, for CORS
+
+  # PostgreSQL — provisioned once, linked to DATABASE_URL
+  - type: postgres
+    name: mission-control-db
+    plan: basic-256mb
+    region: oregon
+
+  # Redis — used for rate limiting
+  - type: redis
+    name: mission-control-redis
+    plan: starter
+    region: oregon
+    ipAllowList: []          # internal access only

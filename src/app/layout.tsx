@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Inter } from "next/font/google";
 import "./globals.css";
+import { personSchema } from "./schema";
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -55,7 +56,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${jetbrainsMono.variable} ${inter.variable}`}>
-      <body>{children}</body>
+      <body>
+        {/* JSON-LD Person schema */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema()) }}
+        />
+        {children}
+      </body>
     </html>
   );
 }

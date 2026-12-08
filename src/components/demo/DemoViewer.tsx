@@ -267,6 +267,7 @@ export default function DemoViewer({ project, onClose }: DemoViewerProps) {
                   <VideoPlayer
                     src={project.videoSrc!}
                     poster={project.posterSrc}
+                    projectId={project.id}
                     projectName={project.name}
                     videoRef={videoRef}
                     isPlaying={isPlaying}
@@ -368,6 +369,7 @@ function ContentBlock({
 interface VideoPlayerProps {
   src:          string;
   poster?:      string;
+  projectId:    string;
   projectName:  string;
   videoRef:     React.RefObject<HTMLVideoElement | null>;
   isPlaying:    boolean;
@@ -376,7 +378,7 @@ interface VideoPlayerProps {
 }
 
 function VideoPlayer({
-  src, poster, projectName, videoRef, isPlaying, onTogglePlay, onError,
+  src, poster, projectId, projectName, videoRef, isPlaying, onTogglePlay, onError,
 }: VideoPlayerProps) {
   return (
     <div className="relative w-full h-full group">
@@ -392,10 +394,15 @@ function VideoPlayer({
         onError={onError}
         className="w-full h-full object-cover"
         aria-label={`${projectName} demo video`}
-        // Caption track — add a .vtt file per project to /public/demos/
-        // <track kind="captions" src={`/demos/${projectId}.vtt`} label="English" />
       >
-        <track kind="captions" label="English" default />
+        {/* Captions — WebVTT per project in /public/demos/ */}
+        <track
+          kind="captions"
+          src={`/demos/${projectId}.vtt`}
+          srcLang="en"
+          label="English"
+          default
+        />
       </video>
 
       {/* play/pause overlay */}

@@ -7,6 +7,8 @@
   --line: #1c2430;
   --text: #d7e0ea;
   --muted: #7d8b9a;
+  /* High-contrast variant for muted text — WCAG AA on --bg (7.6:1) */
+  --muted-hc: #9fb0bf;
   --accent: #3ee6c4;
   --warn: #ffb454;
   --danger: #ff5c7a;
@@ -100,7 +102,13 @@ a:hover {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
+}
+
+/* Muted color with AA contrast for small text (labels, hints) */
+.text-muted-hc {
+  color: var(--muted-hc);
 }
 
 /* Mobile utility - simple view */

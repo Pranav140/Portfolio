@@ -21,9 +21,18 @@ export default function Home() {
   const focusedPane = useStore((s) => s.focusedPane);
   const setFocusedPane = useStore((s) => s.setFocusedPane);
 
-  // Detect mobile on mount and resize
+  // Detect mobile on mount and resize (900px breakpoint)
   useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    const checkMobile = () => {
+      let forceDesktop = false;
+      try { forceDesktop = sessionStorage.getItem("force-desktop") === "1"; } catch {}
+      // ?full=1 query also forces desktop
+      if (typeof window !== "undefined" && window.location.search.includes("full=1")) {
+        forceDesktop = true;
+        try { sessionStorage.setItem("force-desktop", "1"); } catch {}
+      }
+      setIsMobile(window.innerWidth < 900 && !forceDesktop);
+    };
     checkMobile();
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);

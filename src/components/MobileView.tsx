@@ -1,190 +1,264 @@
 "use client";
 
+/**
+ * MobileView.tsx — clean single-column page for viewports under 900px.
+ *
+ * Sections: hero, projects, skills (chips), experience, contact.
+ * A "Try the full experience" link loads the desktop app (sets a
+ * session flag the shell respects).
+ *
+ * Accessibility: skip-to-content link, ARIA landmarks, visible focus,
+ * keyboard-navigable accordion, sufficient contrast (WCAG AA).
+ */
+
 import { useState } from "react";
-import { contact } from "@/content/contact";
+import { contact, contactLinks } from "@/content/contact";
 import { projects } from "@/content/projects";
-import { experiences } from "@/content/experience";
+import { experiences, achievements } from "@/content/experience";
 import { skills } from "@/content/skills";
 import { about } from "@/content/about";
 
-type MobileTab = "about" | "projects" | "experience" | "skills" | "contact";
+const CATEGORY_LABELS: Record<string, string> = {
+  language:  "Languages",
+  framework: "Frameworks & Libraries",
+  data:      "Data",
+  tool:      "Tools & Platforms",
+  concept:   "Concepts",
+};
 
 export default function MobileView() {
-  const [activeTab, setActiveTab] = useState<MobileTab>("about");
+  const [openExp, setOpenExp] = useState<string | null>(null);
+
+  function handleFullExperience() {
+    // Session flag so page.tsx renders the desktop app on next load
+    try { sessionStorage.setItem("force-desktop", "1"); } catch {}
+  }
 
   return (
     <div className="min-h-screen bg-bg text-text flex flex-col">
-      {/* Header */}
-      <header className="bg-panel border-b border-line p-4">
-        <h1 className="font-display text-accent text-lg font-semibold">MISSION CONTROL</h1>
-        <p className="text-sm text-muted mt-1">Pranav Garg — Full-Stack Developer</p>
+      {/* Skip link */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-panel focus:text-accent focus:px-3 focus:py-2 focus:rounded focus:border focus:border-accent"
+      >
+        Skip to content
+      </a>
+
+      {/* ── Hero ──────────────────────────────────────────────────────── */}
+      <header role="banner" className="bg-panel border-b border-line px-5 pt-12 pb-8">
+        <p className="text-[10px] uppercase tracking-[0.2em] text-accent mb-2">
+          Mission Control
+        </p>
+        <h1 className="text-2xl font-display font-semibold text-text">
+          {about.name}
+        </h1>
+        <p className="text-sm text-muted mt-1">{about.title}</p>
+        <p className="text-xs text-muted mt-0.5">{about.education}</p>
+
+        <div className="flex flex-wrap gap-2 mt-5">
+          {contactLinks.map((l) => (
+            <a
+              key={l.label}
+              href={l.href}
+              target={l.href.startsWith("mailto") ? undefined : "_blank"}
+              rel="noopener noreferrer"
+              className="text-xs px-3 py-1.5 rounded border border-line text-text hover:border-accent hover:text-accent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              {l.label} ↗
+            </a>
+          ))}
+        </div>
+
+        <a
+          href="/?full=1"
+          onClick={handleFullExperience}
+          className="inline-block mt-6 text-xs px-4 py-2 rounded bg-accent text-bg font-medium hover:opacity-90 transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          Try the full experience →
+        </a>
       </header>
 
-      {/* Tab navigation */}
-      <nav className="bg-panel border-b border-line flex overflow-x-auto">
-        {(["about", "projects", "experience", "skills", "contact"] as MobileTab[]).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`flex-1 min-w-[80px] px-3 py-2 text-xs font-display capitalize border-b-2 transition-colors ${
-              activeTab === tab
-                ? "border-accent text-accent"
-                : "border-transparent text-muted hover:text-text"
-            }`}
-            aria-current={activeTab === tab ? "page" : undefined}
-          >
-            {tab}
-          </button>
-        ))}
-      </nav>
-
-      {/* Content */}
-      <main className="flex-1 p-4 overflow-y-auto">
-        {activeTab === "about" && (
-          <section>
-            <h2 className="text-lg font-display mb-3">{about.name}</h2>
-            <p className="text-sm text-muted mb-2">{about.title}</p>
-            <p className="text-sm text-muted mb-4">{about.education}</p>
-            <div className="space-y-2 mb-4">
-              {about.intro.map((p, i) => (
-                <p key={i} className="text-sm">
-                  {p}
-                </p>
-              ))}
-            </div>
-            <div className="mb-4">
-              <h3 className="text-sm font-display text-accent mb-2">Contributions</h3>
-              <ul className="space-y-1">
-                {about.contributions.map((c, i) => (
-                  <li key={i} className="text-sm text-muted">
-                    • {c.label}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        )}
-
-        {activeTab === "projects" && (
-          <section className="space-y-4">
-            {projects.map((project) => (
-              <div key={project.id} className="bg-panel border border-line rounded p-3">
-                <h3 className="font-display text-accent mb-1">{project.name}</h3>
-                <p className="text-sm text-muted mb-2">{project.description}</p>
-                <div className="mb-2">
-                  <h4 className="text-xs text-muted mb-1">Technologies:</h4>
-                  <div className="flex flex-wrap gap-1">
-                    {project.technologies.map((tech) => (
-                      <span
-                        key={tech}
-                        className="text-xs px-2 py-0.5 bg-line text-text rounded"
-                      >
-                        {tech}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <a
-                  href={project.repo}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-accent hover:underline"
-                >
-                  View on GitHub →
-                </a>
-              </div>
+      <main id="main-content" role="main" className="flex-1 px-5 py-6 space-y-10 max-w-2xl w-full mx-auto">
+        {/* ── About ─────────────────────────────────────────────────── */}
+        <section aria-labelledby="about-h">
+          <h2 id="about-h" className="text-sm font-display uppercase tracking-[0.15em] text-accent mb-3">
+            About
+          </h2>
+          <div className="space-y-3">
+            {about.intro.map((p, i) => (
+              <p key={i} className="text-sm leading-relaxed text-text">{p}</p>
             ))}
-          </section>
-        )}
+          </div>
+        </section>
 
-        {activeTab === "experience" && (
-          <section className="space-y-4">
-            {experiences.map((exp) => (
-              <div key={exp.id} className="bg-panel border border-line rounded p-3">
-                <h3 className="font-display text-accent">{exp.title}</h3>
-                <p className="text-sm text-muted mb-1">
-                  {exp.company} • {exp.location}
-                </p>
-                <p className="text-xs text-muted mb-2">{exp.period}</p>
-                <ul className="space-y-1">
-                  {exp.commits.flatMap((c) => c.diff).slice(0, 4).map((h, i) => (
-                    <li key={i} className="text-sm text-muted">
-                      • {h}
-                    </li>
+        {/* ── Projects ──────────────────────────────────────────────── */}
+        <section aria-labelledby="projects-h">
+          <h2 id="projects-h" className="text-sm font-display uppercase tracking-[0.15em] text-accent mb-3">
+            Projects
+          </h2>
+          <div className="space-y-4">
+            {projects.map((p) => (
+              <article key={p.id} className="bg-panel border border-line rounded-lg p-4">
+                <h3 className="font-display font-medium text-text">{p.name}</h3>
+                <p className="text-sm text-muted mt-1 leading-relaxed">{p.description}</p>
+                {p.highlights?.length > 0 && (
+                  <ul className="mt-3 space-y-1" aria-label={`${p.name} highlights`}>
+                    {p.highlights.slice(0, 3).map((h, i) => (
+                      <li key={i} className="text-xs text-muted flex gap-2">
+                        <span aria-hidden="true" className="text-accent">+</span>
+                        {h}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex flex-wrap gap-1.5 mt-3" aria-label="Technologies">
+                  {p.technologies.map((t) => (
+                    <span key={t} className="text-[10px] px-2 py-0.5 bg-bg border border-line rounded text-muted">
+                      {t}
+                    </span>
                   ))}
-                </ul>
-              </div>
+                </div>
+                <div className="flex gap-4 mt-4 text-xs">
+                  <a
+                    href={p.repo}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                  >
+                    Code ↗
+                  </a>
+                  {p.liveUrl && (
+                    <a
+                      href={p.liveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                    >
+                      Live ↗
+                    </a>
+                  )}
+                </div>
+              </article>
             ))}
-          </section>
-        )}
+          </div>
+        </section>
 
-        {activeTab === "skills" && (
-          <section>
-            {["language", "framework", "data", "tool", "concept"].map((category) => {
-              const categorySkills = skills.filter((s) => s.category === category);
-              if (categorySkills.length === 0) return null;
+        {/* ── Skills (chips) ─────────────────────────────────────────── */}
+        <section aria-labelledby="skills-h">
+          <h2 id="skills-h" className="text-sm font-display uppercase tracking-[0.15em] text-accent mb-3">
+            Skills
+          </h2>
+          <div className="space-y-4">
+            {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
+              const cat = skills.filter((s) => s.category === key);
+              if (!cat.length) return null;
               return (
-                <div key={category} className="mb-4">
-                  <h3 className="text-sm font-display text-accent mb-2 capitalize">
-                    {category}s
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {categorySkills.map((skill) => (
-                      <span
-                        key={skill.id}
-                        className="text-sm px-3 py-1 bg-panel border border-line rounded"
+                <div key={key}>
+                  <h3 className="text-xs text-muted mb-2">{label}</h3>
+                  <ul className="flex flex-wrap gap-2" aria-label={label}>
+                    {cat.map((s) => (
+                      <li
+                        key={s.id}
+                        className="text-xs px-3 py-1 bg-panel border border-line rounded-full text-text"
                       >
-                        {skill.name}
-                      </span>
+                        {s.name}
+                      </li>
                     ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ── Experience (accordion) ────────────────────────────────── */}
+        <section aria-labelledby="exp-h">
+          <h2 id="exp-h" className="text-sm font-display uppercase tracking-[0.15em] text-accent mb-3">
+            Experience
+          </h2>
+          <div className="space-y-3">
+            {experiences.map((exp) => {
+              const isOpen = openExp === exp.id;
+              return (
+                <div key={exp.id} className="bg-panel border border-line rounded-lg overflow-hidden">
+                  <h3>
+                    <button
+                      onClick={() => setOpenExp(isOpen ? null : exp.id)}
+                      aria-expanded={isOpen}
+                      aria-controls={`exp-${exp.id}-body`}
+                      className="w-full text-left px-4 py-3 flex items-baseline justify-between gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+                    >
+                      <span>
+                        <span className="text-sm font-medium text-text block">{exp.title}</span>
+                        <span className="text-xs text-muted">{exp.company}</span>
+                      </span>
+                      <span className="text-[10px] text-muted whitespace-nowrap">{exp.period}</span>
+                      <span aria-hidden="true" className="text-muted text-xs" style={{ transform: isOpen ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>›</span>
+                    </button>
+                  </h3>
+                  <div id={`exp-${exp.id}-body`} hidden={!isOpen} className="px-4 pb-4">
+                    <ul className="space-y-1.5" aria-label={`${exp.company} achievements`}>
+                      {exp.commits.flatMap((c) => c.diff).slice(0, 5).map((h, i) => (
+                        <li key={i} className="text-xs text-muted flex gap-2">
+                          <span aria-hidden="true" className="text-accent">+</span>
+                          {h}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
               );
             })}
-          </section>
-        )}
 
-        {activeTab === "contact" && (
-          <section className="space-y-4">
-            <div className="bg-panel border border-line rounded p-3">
-              <h3 className="font-display text-accent mb-3">Get in Touch</h3>
-              <div className="space-y-2">
-                <div>
-                  <span className="text-xs text-muted">Email:</span>
-                  <a
-                    href={`mailto:${contact.email}`}
-                    className="block text-sm text-text hover:text-accent"
-                  >
-                    {contact.email}
-                  </a>
-                </div>
-                <div>
-                  <span className="text-xs text-muted">GitHub:</span>
-                  <a
-                    href={contact.github}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block text-sm text-text hover:text-accent"
-                  >
-                    {contact.github}
-                  </a>
-                </div>
-                <div>
-                  <span className="text-xs text-muted">LinkedIn:</span>
-                  <a
-                    href={contact.linkedin}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block text-sm text-text hover:text-accent"
-                  >
-                    View Profile →
-                  </a>
-                </div>
-              </div>
+            {/* Achievements as simple list */}
+            <div className="bg-panel border border-line rounded-lg p-4">
+              <h3 className="text-xs text-muted mb-2">Achievements</h3>
+              <ul className="space-y-1.5">
+                {achievements.map((a) => (
+                  <li key={a.id} className="text-xs text-muted flex gap-2">
+                    <span aria-hidden="true" className="text-warn">◆</span>
+                    {a.title} — {a.subtitle}
+                  </li>
+                ))}
+              </ul>
             </div>
-          </section>
-        )}
+          </div>
+        </section>
+
+        {/* ── Contact ───────────────────────────────────────────────── */}
+        <section aria-labelledby="contact-h">
+          <h2 id="contact-h" className="text-sm font-display uppercase tracking-[0.15em] text-accent mb-3">
+            Contact
+          </h2>
+          <address className="not-italic bg-panel border border-line rounded-lg p-4 space-y-3">
+            {contactLinks.map((l) => (
+              <a
+                key={l.label}
+                href={l.href}
+                target={l.href.startsWith("mailto") ? undefined : "_blank"}
+                rel="noopener noreferrer"
+                className="flex items-baseline gap-3 text-sm text-text hover:text-accent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <span className="text-[10px] uppercase text-muted w-16 shrink-0">{l.label}</span>
+                <span className="break-all">{l.display}</span>
+                <span aria-hidden="true" className="text-muted ml-auto">↗</span>
+              </a>
+            ))}
+          </address>
+          <p className="text-xs text-muted mt-3">
+            For the full interactive workspace — terminal, live architecture map, and telemetry — open this page on a desktop browser.
+          </p>
+        </section>
       </main>
+
+      <footer role="contentinfo" className="border-t border-line px-5 py-4 text-center">
+        <p className="text-[10px] text-muted">
+          © 2026 {about.name} · Built with Next.js ·{" "}
+          <a href={contact.github} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+            GitHub
+          </a>
+        </p>
+      </footer>
     </div>
   );
 }
