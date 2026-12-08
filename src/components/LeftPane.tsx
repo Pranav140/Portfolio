@@ -73,6 +73,30 @@ function LeftPaneInner() {
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // ── cursor-follow highlight (radial glow tracking the pointer) ───────────
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const rafRef = useRef(0);
+  const pendingRef = useRef<{ x: number; y: number } | null>(null);
+
+  // Batch pointer moves into a single rAF update — no re-render per mousemove
+  const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    const rect = mapContainerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    pendingRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    if (!rafRef.current) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = 0;
+        if (pendingRef.current) setCursor(pendingRef.current);
+      });
+    }
+  }, []);
+
+  const handlePointerLeave = useCallback(() => {
+    if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = 0; }
+    setCursor(null);
+  }, []);
+
   // ── derive active node ids for the current project ────────────────────────
   const activeIds = useMemo<Set<string>>(
     () =>
@@ -229,6 +253,9 @@ function LeftPaneInner() {
 
       {/* ── React Flow canvas ─────────────────────────────────────────── */}
       <div
+        ref={mapContainerRef}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
         style={{ position: "absolute", inset: 0, top: 36 }}
         aria-hidden="true"   // the custom nodes handle their own a11y
       >
@@ -260,6 +287,22 @@ function LeftPaneInner() {
             style={{ opacity: 0.4 }}
           />
         </ReactFlow>
+
+        {/* ── cursor-follow radial glow (non-interactive, GPU-composited) ── */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            pointerEvents: "none",
+            zIndex: 5,
+            background: cursor
+              ? `radial-gradient(220px circle at ${cursor.x}px ${cursor.y}px, rgba(62, 230, 196, 0.06), transparent 70%)`
+              : "none",
+            transition: "opacity 0.3s ease",
+            opacity: cursor ? 1 : 0,
+          }}
+        />
       </div>
 
       {/* ── project pill shortcuts ────────────────────────────────────── */}

@@ -47,6 +47,19 @@ export interface StoreState {
   // ── view mode (workspace layout) ───────────────────────────────────────────
   viewMode:    "split" | "terminal" | "map";
   setViewMode: (m: "split" | "terminal" | "map") => void;
+
+  // ── visual theme ────────────────────────────────────────────────────────────
+  crtEffect:   boolean;
+  toggleCrt:   () => void;
+
+  // ── focused pane (for glow effect) ──────────────────────────────────────────
+  focusedPane: "left" | "center" | "right" | null;
+  setFocusedPane: (pane: "left" | "center" | "right" | null) => void;
+
+  // ── command palette ─────────────────────────────────────────────────────────
+  commandPaletteOpen: boolean;
+  toggleCommandPalette: () => void;
+  closeCommandPalette: () => void;
 }
 
 export const useStore = create<StoreState>()(
@@ -98,5 +111,18 @@ export const useStore = create<StoreState>()(
     // layout
     viewMode:    "split",
     setViewMode: (m) => set({ viewMode: m }),
+
+    // visual theme
+    crtEffect:   false,
+    toggleCrt:   () => set((s) => ({ crtEffect: !s.crtEffect })),
+
+    // focus
+    focusedPane: null,
+    setFocusedPane: (pane) => set({ focusedPane: pane }),
+
+    // command palette
+    commandPaletteOpen: false,
+    toggleCommandPalette: () => set((s) => ({ commandPaletteOpen: !s.commandPaletteOpen })),
+    closeCommandPalette: () => set({ commandPaletteOpen: false }),
   }))
 );

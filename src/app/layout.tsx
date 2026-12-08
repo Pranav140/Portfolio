@@ -15,6 +15,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://pranav140.github.io"),
   title: "Pranav Garg | Mission Control",
   description:
     "Full-Stack Developer specializing in scalable web applications, system architecture, and AI integration. B.Tech IT, IIIT Una.",

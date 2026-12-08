@@ -14,7 +14,7 @@ import { findClosestCommand } from "./parser";
 import { useStore } from "@/store/useStore";
 import { projects } from "@/content/projects";
 import { skills }   from "@/content/skills";
-import { experiences } from "@/content/experience";
+import { experiences, achievements } from "@/content/experience";
 import { about }    from "@/content/about";
 import { contact }  from "@/content/contact";
 
@@ -320,8 +320,6 @@ export class CommandRegistry {
       description: "Achievements and leadership",
       usage: "achievements",
       handler: (_p, term) => {
-        // Import achievements from experience content
-        const { achievements } = require("@/content/experience");
         term.writeln("\x1b[1;36mAchievements\x1b[0m");
         term.writeln("");
         for (const a of achievements) {
@@ -347,18 +345,18 @@ export class CommandRegistry {
 
     // ── theme ─────────────────────────────────────────────────────────────────
     this.register("theme", {
-      description: "Show or set theme",
-      usage: "theme [dark|light]",
+      description: "Toggle CRT scanline effect",
+      usage: "theme [crt]",
       handler: (p, term) => {
         const arg = p.args[0];
-        if (!arg || arg === "dark") {
-          term.writeln("\x1b[1;36mTheme:\x1b[0m dark (mission-control)");
-          term.writeln("  \x1b[2mLight theme is not available — dark is the only right choice.\x1b[0m");
-        } else if (arg === "light") {
-          term.writeln("\x1b[33m⚠\x1b[0m  Seriously?");
-          term.writeln("  Mission control runs in the dark. Try \x1b[36mtheme dark\x1b[0m.");
+        if (!arg || arg === "crt") {
+          useStore.getState().toggleCrt();
+          const isOn = useStore.getState().crtEffect;
+          term.writeln(`\x1b[32m✓\x1b[0m CRT effect ${isOn ? "enabled" : "disabled"}`);
+          term.writeln(`  \x1b[2m${isOn ? "Classic scanline overlay active" : "Clean display mode"}\x1b[0m`);
         } else {
-          term.writeln(`\x1b[31m✗\x1b[0m unknown theme: ${arg}`);
+          term.writeln(`\x1b[31m✗\x1b[0m unknown theme variant: ${arg}`);
+          term.writeln("  \x1b[33mTry:\x1b[0m theme crt");
         }
       },
     });

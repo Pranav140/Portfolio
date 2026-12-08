@@ -55,7 +55,6 @@ export function useWebSocket({ onEvent, onMetrics }: Opts) {
 
   // ── parse + dispatch one wire frame ──────────────────────────────────────
   const handleFrame = useCallback((raw: string) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let frame: Record<string, unknown>;
     try { frame = JSON.parse(raw) as Record<string, unknown>; } catch { return; }
 

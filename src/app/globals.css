@@ -149,3 +149,52 @@ a:hover {
   height: 1px;
   background: var(--line);
 }
+
+/* CRT / Scanline effect (toggled via theme command) */
+.crt-effect::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9998;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.1) 0px,
+    transparent 1px,
+    transparent 2px,
+    rgba(0, 0, 0, 0.1) 3px
+  );
+  animation: crt-flicker 0.15s infinite;
+}
+
+.crt-effect::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9998;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 0%,
+    rgba(0, 0, 0, 0.3) 100%
+  );
+}
+
+@keyframes crt-flicker {
+  0% { opacity: 0.95; }
+  50% { opacity: 1; }
+  100% { opacity: 0.95; }
+}
+
+/* Pane focus glow */
+.pane-focus {
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 16px rgba(62, 230, 196, 0.2);
+  transition: box-shadow 0.2s ease;
+}
+
