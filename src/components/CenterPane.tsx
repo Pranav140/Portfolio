@@ -3,10 +3,17 @@
 /**
  * CenterPane.tsx
  *
- * When no project is active → shows the xterm.js terminal.
- * When a project is selected (via terminal `open <id>` or map pills) →
- *   slides the DemoViewer in. The terminal stays mounted but hidden so
- *   history and state persist.
+ * View routing for the center panel:
+ *
+ *   "projects" + activeProject set  → DemoViewer (slides in over terminal)
+ *   "projects" + no activeProject   → Terminal
+ *   "experience"                    → ExperienceView
+ *   "about"                         → AboutView
+ *   "contact"                       → ContactView
+ *   "skills"                        → Terminal (skills are shown in left pane;
+ *                                      terminal echoes `skills --level`)
+ *
+ * The terminal always stays mounted so history and state survive view switches.
  */
 
 import dynamic from "next/dynamic";
@@ -15,19 +22,47 @@ import { useStore } from "@/store/useStore";
 import { projects } from "@/content/projects";
 
 // Client-only heavy components
-const Terminal    = dynamic(() => import("./Terminal"),          { ssr: false });
-const DemoViewer  = dynamic(() => import("./demo/DemoViewer"),  { ssr: false });
+const Terminal       = dynamic(() => import("./Terminal"),                     { ssr: false });
+const DemoViewer     = dynamic(() => import("./demo/DemoViewer"),              { ssr: false });
+const ExperienceView = dynamic(() => import("./views/ExperienceView"),         { ssr: false });
+const AboutView      = dynamic(() => import("./views/AboutView"),              { ssr: false });
+const ContactView    = dynamic(() => import("./views/ContactView"),            { ssr: false });
+
+// Motion variants shared across all overlay views
+function useVariants(shouldReduce: boolean | null) {
+  if (shouldReduce) {
+    return {
+      initial:    { opacity: 0 },
+      animate:    { opacity: 1 },
+      exit:       { opacity: 0 },
+      transition: { duration: 0 },
+    };
+  }
+  return {
+    initial:    { opacity: 0, y: 10 },
+    animate:    { opacity: 1, y: 0 },
+    exit:       { opacity: 0, y: -6 },
+    transition: { duration: 0.18, ease: "easeOut" },
+  };
+}
 
 export default function CenterPane() {
   const activeProject      = useStore((s) => s.activeProject);
+  const currentView        = useStore((s) => s.currentView);
   const setSelectedProject = useStore((s) => s.setSelectedProject);
   const shouldReduce       = useReducedMotion();
 
-  const project = projects.find((p) => p.id === activeProject) ?? null;
+  const project  = projects.find((p) => p.id === activeProject) ?? null;
+  const variants = useVariants(shouldReduce);
 
-  const transition = shouldReduce
-    ? { duration: 0 }
-    : { duration: 0.2, ease: "easeOut" };
+  // Determine which overlay to show (null = terminal visible)
+  const overlay: "demo" | "experience" | "about" | "contact" | null = (() => {
+    if (currentView === "experience") return "experience";
+    if (currentView === "about")      return "about";
+    if (currentView === "contact")    return "contact";
+    if (project)                      return "demo";
+    return null;
+  })();
 
   return (
     <div
@@ -36,33 +71,50 @@ export default function CenterPane() {
       role="main"
       aria-label="Center workspace"
     >
-      {/* ── Terminal — always mounted, hidden when demo is visible ─────── */}
+      {/* ── Terminal — always mounted, hidden when overlay is active ────── */}
       <div
         className="absolute inset-0 flex flex-col"
         style={{
-          visibility: project ? "hidden" : "visible",
-          pointerEvents: project ? "none" : "auto",
+          visibility:    overlay ? "hidden" : "visible",
+          pointerEvents: overlay ? "none"   : "auto",
         }}
-        aria-hidden={!!project}
+        aria-hidden={!!overlay}
       >
         <Terminal />
       </div>
 
-      {/* ── DemoViewer — slides in over the terminal ───────────────────── */}
-      <AnimatePresence>
-        {project && (
-          <motion.div
-            key={project.id}
-            initial={{ opacity: 0, x: shouldReduce ? 0 : 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{    opacity: 0, x: shouldReduce ? 0 : 20 }}
-            transition={transition}
-            className="absolute inset-0 z-10"
-          >
+      {/* ── Overlay views ──────────────────────────────────────────────── */}
+      <AnimatePresence mode="wait">
+        {overlay === "demo" && project && (
+          <motion.div key={`demo-${project.id}`} {...variants} className="absolute inset-0 z-10">
             <DemoViewer
               project={project}
               onClose={() => setSelectedProject(null)}
             />
+          </motion.div>
+        )}
+
+        {overlay === "experience" && (
+          <motion.div key="experience" {...variants} className="absolute inset-0 z-10"
+            style={{ background: "var(--panel)" }}
+          >
+            <ExperienceView />
+          </motion.div>
+        )}
+
+        {overlay === "about" && (
+          <motion.div key="about" {...variants} className="absolute inset-0 z-10"
+            style={{ background: "var(--panel)" }}
+          >
+            <AboutView />
+          </motion.div>
+        )}
+
+        {overlay === "contact" && (
+          <motion.div key="contact" {...variants} className="absolute inset-0 z-10"
+            style={{ background: "var(--panel)" }}
+          >
+            <ContactView />
           </motion.div>
         )}
       </AnimatePresence>
