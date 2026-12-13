@@ -217,34 +217,39 @@ function LeftPaneInner() {
     >
       {/* ── header bar ──────────────────────────────────────────────────── */}
       <div
-        className="
-          absolute top-0 left-0 right-0 z-10
-          flex items-center justify-between
-          px-3 py-2
-          border-b border-[var(--line)]
-          bg-[var(--panel)]
-        "
-        style={{ height: 36 }}
+        style={{
+          position: "absolute", top: 0, left: 0, right: 0, zIndex: 10,
+          height: 36,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "0 14px",
+          borderBottom: "1px solid var(--line)",
+          background: "var(--panel)",
+        }}
       >
-        <span className="text-[10px] text-[var(--muted)] uppercase tracking-widest">
+        <span className="pane-label">
           {activeProject
-            ? `Arch — ${projects.find((p) => p.id === activeProject)?.name ?? activeProject}`
-            : "Architecture Map"}
+            ? `${projects.find((p) => p.id === activeProject)?.name ?? activeProject}`
+            : "Skills Map"}
         </span>
 
         {activeProject && (
           <button
             onClick={handleReset}
-            className="
-              text-[10px] text-[var(--muted)]
-              hover:text-[var(--accent)]
-              border border-[var(--line)]
-              hover:border-[var(--accent)]
-              rounded px-2 py-0.5
-              transition-colors duration-150
-              focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]
-            "
-            aria-label="Reset architecture map selection"
+            aria-label="Reset map selection"
+            style={{
+              fontFamily: "var(--font-mono)",
+              fontSize: 9,
+              color: "var(--muted)",
+              background: "transparent",
+              border: "1px solid var(--line)",
+              borderRadius: "var(--radius-sm)",
+              padding: "2px 8px",
+              cursor: "pointer",
+              transition: "all 0.15s",
+            }}
+            className="hover:text-[var(--accent)] hover:border-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
           >
             reset
           </button>
