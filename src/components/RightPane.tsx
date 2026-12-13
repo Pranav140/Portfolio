@@ -79,7 +79,7 @@ export default function RightPane() {
   return (
     <div
       style={{
-        width: "clamp(240px, 24vw, 340px)",
+        width: "100%",
         flexShrink: 0,
         height: "100%",
         display: "flex",
