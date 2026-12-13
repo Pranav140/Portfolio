@@ -18,14 +18,23 @@ import {
   useState,
   useCallback,
 } from "react";
+import React from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 import type { Project } from "@/content/projects";
 
 // ── dynamically import heavy pieces ──────────────────────────────────────────
-const SynthDemo   = dynamic(() => import("./SynthDemo"),   { ssr: false });
-const ArchDiagram = dynamic(() => import("./ArchDiagram"), { ssr: false });
+const SynthDemo     = dynamic(() => import("./SynthDemo"),      { ssr: false });
+const ArchDiagram   = dynamic(() => import("./ArchDiagram"),    { ssr: false });
+const RepoLensDemo  = dynamic(() => import("./RepoLensDemo"),   { ssr: false });
+const UMSDemo       = dynamic(() => import("./UMSDemo"),        { ssr: false });
+
+// Map project id → animated demo component
+const ANIMATED_DEMOS: Record<string, React.ComponentType> = {
+  repolens: RepoLensDemo,
+  ums:      UMSDemo,
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -248,7 +257,7 @@ export default function DemoViewer({ project, onClose }: DemoViewerProps) {
                 cursor:     "pointer",
               }}
             >
-              {mode === "demo"    && (hasVideo ? "Demo" : "Session")}
+              {mode === "demo"    && "Demo"}
               {mode === "arch"    && "How it's built"}
               {mode === "sandbox" && "Live Sandbox"}
             </button>
@@ -274,9 +283,10 @@ export default function DemoViewer({ project, onClose }: DemoViewerProps) {
                     onTogglePlay={togglePlay}
                     onError={() => setVidError(true)}
                   />
-                ) : (
-                  <SynthDemo project={project} />
-                )}
+                ) : (() => {
+                  const AnimatedDemo = ANIMATED_DEMOS[project.id];
+                  return AnimatedDemo ? <AnimatedDemo /> : <SynthDemo project={project} />;
+                })()}
               </motion.div>
             )}
 
