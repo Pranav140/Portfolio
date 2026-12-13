@@ -66,8 +66,7 @@ export default function CenterPane() {
 
   return (
     <div
-      className="flex-1 flex flex-col overflow-hidden relative"
-      style={{ background: "var(--bg)", minWidth: 0 }}
+      style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative", background: "var(--bg)", minWidth: 0, height: "100%" }}
       role="main"
       aria-label="Center workspace"
     >

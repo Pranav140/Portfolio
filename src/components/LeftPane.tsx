@@ -371,8 +371,15 @@ function ProjectPills({
 export default function LeftPane() {
   return (
     <div
-      className="bg-[var(--panel)] border-r border-[var(--line)] flex flex-col"
-      style={{ width: "clamp(260px, 28vw, 380px)", flexShrink: 0 }}
+      style={{
+        width: "clamp(260px, 28vw, 380px)",
+        flexShrink: 0,
+        height: "100%",
+        background: "var(--panel)",
+        borderRight: "1px solid var(--line)",
+        display: "flex",
+        flexDirection: "column",
+      }}
     >
       <ReactFlowProvider>
         <LeftPaneInner />
