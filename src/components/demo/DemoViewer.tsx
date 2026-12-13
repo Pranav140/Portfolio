@@ -111,20 +111,23 @@ export default function DemoViewer({ project, onClose }: DemoViewerProps) {
     >
       {/* ── 1. HEADER ──────────────────────────────────────────────────────── */}
       <header
-        className="flex-shrink-0 px-5 pt-4 pb-3 border-b border-[var(--line)]"
-        style={{ background: "var(--panel)" }}
+        style={{
+          flexShrink: 0,
+          padding: "16px 20px 14px",
+          borderBottom: "1px solid var(--line)",
+          background: "var(--panel)",
+        }}
       >
         {/* top row: name + close */}
-        <div className="flex items-start justify-between gap-3 mb-1.5">
-          <h2
-            style={{
-              fontFamily: "var(--font-display), sans-serif",
-              fontSize:   20,
-              fontWeight: 600,
-              color:      "var(--text)",
-              lineHeight: 1.2,
-            }}
-          >
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 6 }}>
+          <h2 style={{
+            fontFamily: "var(--font-sans)",
+            fontSize: 18,
+            fontWeight: 600,
+            color: "var(--text)",
+            lineHeight: 1.2,
+            letterSpacing: "-0.01em",
+          }}>
             {project.name}
           </h2>
 
@@ -132,48 +135,45 @@ export default function DemoViewer({ project, onClose }: DemoViewerProps) {
             <button
               onClick={onClose}
               aria-label="Close project viewer"
-              className="
-                flex-shrink-0 text-[var(--muted)] hover:text-[var(--text)]
-                text-xs px-2 py-1 rounded border border-[var(--line)]
-                hover:border-[var(--accent)] transition-colors duration-150
-                focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]
-              "
+              style={{
+                flexShrink: 0,
+                fontFamily: "var(--font-mono)",
+                fontSize: 10,
+                color: "var(--muted)",
+                background: "transparent",
+                border: "1px solid var(--line)",
+                borderRadius: "var(--radius-sm)",
+                padding: "3px 10px",
+                cursor: "pointer",
+                transition: "all 0.15s",
+              }}
+              className="hover:text-[var(--text)] hover:border-[var(--muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
             >
-              ✕ close
+              esc
             </button>
           )}
         </div>
 
         {/* tagline */}
-        <p
-          style={{
-            fontSize:   12,
-            color:      "var(--muted)",
-            marginBottom: 10,
-            lineHeight: 1.4,
-          }}
-        >
+        <p style={{ fontFamily: "var(--font-sans)", fontSize: 12, color: "var(--muted)", marginBottom: 12, lineHeight: 1.5 }}>
           {project.tagline}
         </p>
 
         {/* tech chips */}
-        <div className="flex flex-wrap gap-1.5 mb-3">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
           {project.chips.map((chip) => {
             const c = CHIP_COLORS[chip.lane] ?? CHIP_COLORS.concept;
             return (
-              <span
-                key={chip.label}
-                style={{
-                  fontFamily:  "var(--font-jetbrains), monospace",
-                  fontSize:    10,
-                  color:       c.text,
-                  background:  c.bg,
-                  border:      `1px solid ${c.text}30`,
-                  borderRadius: 4,
-                  padding:     "2px 7px",
-                  lineHeight:  1.6,
-                }}
-              >
+              <span key={chip.label} style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 9,
+                color: c.text,
+                background: c.bg,
+                border: `1px solid ${c.text}25`,
+                borderRadius: 4,
+                padding: "2px 8px",
+                letterSpacing: "0.03em",
+              }}>
                 {chip.label}
               </span>
             );
@@ -181,48 +181,42 @@ export default function DemoViewer({ project, onClose }: DemoViewerProps) {
         </div>
 
         {/* links */}
-        <div className="flex gap-3">
+        <div style={{ display: "flex", gap: 8 }}>
           {hasLive && (
-            <a
-              href={project.liveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="
-                flex items-center gap-1.5
-                text-[11px] text-[var(--accent)]
-                border border-[var(--accent)]/30
-                hover:border-[var(--accent)]
-                hover:bg-[var(--accent)]/5
-                rounded px-3 py-1
-                transition-colors duration-150
-                focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]
-              "
+            <a href={project.liveUrl} target="_blank" rel="noopener noreferrer"
+              style={{
+                display: "flex", alignItems: "center", gap: 6,
+                fontFamily: "var(--font-mono)", fontSize: 10,
+                color: "var(--accent)",
+                border: "1px solid var(--accent-dim)",
+                borderRadius: "var(--radius-sm)",
+                padding: "4px 12px",
+                textDecoration: "none",
+                transition: "all 0.15s",
+                background: "var(--accent-glow)",
+              }}
+              className="hover:border-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
             >
-              <span
-                style={{
-                  width: 6, height: 6, borderRadius: "50%",
-                  background: "var(--accent)",
-                  display: "inline-block",
-                  boxShadow: "0 0 6px var(--accent)",
-                }}
-              />
+              <span style={{
+                width: 5, height: 5, borderRadius: "50%",
+                background: "var(--accent)",
+                boxShadow: "0 0 5px var(--accent)",
+                display: "inline-block",
+              }} />
               Live
             </a>
           )}
-
-          <a
-            href={project.repo}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="
-              text-[11px] text-[var(--muted)]
-              border border-[var(--line)]
-              hover:border-[var(--accent)] hover:text-[var(--accent)]
-              rounded px-3 py-1
-              transition-colors duration-150
-              focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]
-            "
-            style={{ fontFamily: "var(--font-jetbrains)" }}
+          <a href={project.repo} target="_blank" rel="noopener noreferrer"
+            style={{
+              fontFamily: "var(--font-mono)", fontSize: 10,
+              color: "var(--muted)",
+              border: "1px solid var(--line)",
+              borderRadius: "var(--radius-sm)",
+              padding: "4px 12px",
+              textDecoration: "none",
+              transition: "all 0.15s",
+            }}
+            className="hover:text-[var(--text)] hover:border-[var(--muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
           >
             GitHub ↗
           </a>
@@ -337,37 +331,25 @@ export default function DemoViewer({ project, onClose }: DemoViewerProps) {
 // Sub-components
 // ─────────────────────────────────────────────────────────────────────────────
 
-function ContentBlock({
-  title,
-  text,
-  accentColor,
-}: {
-  title:       string;
-  text:        string;
-  accentColor: string;
-}) {
+function ContentBlock({ title, text, accentColor }: { title: string; text: string; accentColor: string; }) {
   return (
     <section aria-label={title}>
-      <h3
-        style={{
-          fontSize:     10,
-          fontFamily:   "var(--font-jetbrains), monospace",
-          textTransform:"uppercase",
-          letterSpacing:"0.1em",
-          color:        accentColor,
-          marginBottom: 6,
-        }}
-      >
+      <h3 style={{
+        fontFamily: "var(--font-mono)",
+        fontSize: 9,
+        textTransform: "uppercase",
+        letterSpacing: "0.12em",
+        color: accentColor,
+        marginBottom: 8,
+      }}>
         {title}
       </h3>
-      <p
-        style={{
-          fontSize:   12,
-          lineHeight: 1.75,
-          color:      "var(--text)",
-          fontFamily: "var(--font-display), sans-serif",
-        }}
-      >
+      <p style={{
+        fontFamily: "var(--font-sans)",
+        fontSize: 12,
+        lineHeight: 1.8,
+        color: "var(--text-dim)",
+      }}>
         {text}
       </p>
     </section>
