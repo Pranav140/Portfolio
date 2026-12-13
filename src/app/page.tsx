@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import dynamic from "next/dynamic";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import TopBar from "@/components/TopBar";
 import MobileView from "@/components/MobileView";
 import CommandPalette from "@/components/CommandPalette";
+import ResizeHandle from "@/components/ResizeHandle";
 import { useStore } from "@/store/useStore";
 
 const LeftPane        = dynamic(() => import("@/components/LeftPane"),        { ssr: false });
@@ -14,11 +15,24 @@ const RightPane       = dynamic(() => import("@/components/RightPane"),       { 
 const ThreeBackground = dynamic(() => import("@/components/ThreeBackground"), { ssr: false });
 const BootAnimation   = dynamic(() => import("@/components/BootAnimation"),   { ssr: false });
 
+const LEFT_MIN  = 160;
+const LEFT_MAX  = 520;
+const RIGHT_MIN = 160;
+const RIGHT_MAX = 480;
+const LEFT_DEFAULT  = 280;
+const RIGHT_DEFAULT = 260;
+
+function clamp(v: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, v));
+}
+
 export default function Home() {
-  const [isMobile, setIsMobile]   = useState(false);
-  const [showBoot, setShowBoot]   = useState(false);
-  const [leftOpen, setLeftOpen]   = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
+  const [isMobile,   setIsMobile]   = useState(false);
+  const [showBoot,   setShowBoot]   = useState(false);
+  const [leftOpen,   setLeftOpen]   = useState(true);
+  const [rightOpen,  setRightOpen]  = useState(true);
+  const [leftWidth,  setLeftWidth]  = useState(LEFT_DEFAULT);
+  const [rightWidth, setRightWidth] = useState(RIGHT_DEFAULT);
   const crtEffect = useStore((s) => s.crtEffect);
 
   useEffect(() => {
@@ -41,6 +55,9 @@ export default function Home() {
       if (!sessionStorage.getItem("mc-booted")) setShowBoot(true);
     } catch {}
   }, []);
+
+  const onLeftDelta  = useCallback((dx: number) => setLeftWidth((w)  => clamp(w  + dx, LEFT_MIN,  LEFT_MAX)),  []);
+  const onRightDelta = useCallback((dx: number) => setRightWidth((w) => clamp(w  - dx, RIGHT_MIN, RIGHT_MAX)), []);
 
   if (isMobile) return <MobileView />;
 
@@ -69,16 +86,16 @@ export default function Home() {
 
         <div style={{ flex: 1, display: "flex", overflow: "hidden", minHeight: 0 }}>
 
-          {/* LEFT PANE — collapsible */}
+          {/* LEFT PANE */}
           <AnimatePresence initial={false}>
             {leftOpen && (
               <motion.div
                 key="left"
                 initial={{ width: 0, opacity: 0 }}
-                animate={{ width: "clamp(240px, 24vw, 320px)", opacity: 1 }}
+                animate={{ width: leftWidth, opacity: 1 }}
                 exit={{ width: 0, opacity: 0 }}
-                transition={{ duration: 0.25, ease: "easeInOut" }}
-                style={{ overflow: "hidden", flexShrink: 0, height: "100%" }}
+                transition={{ duration: 0.22, ease: "easeInOut" }}
+                style={{ flexShrink: 0, height: "100%", overflow: "hidden" }}
               >
                 <Suspense fallback={<div style={{ width: "100%", height: "100%", background: "var(--panel)" }} />}>
                   <LeftPane />
@@ -87,25 +104,27 @@ export default function Home() {
             )}
           </AnimatePresence>
 
-          {leftOpen && <div style={{ width: 1, background: "var(--line)", flexShrink: 0 }} />}
+          {/* LEFT RESIZE HANDLE */}
+          {leftOpen && <ResizeHandle onDelta={onLeftDelta} />}
 
-          {/* CENTER — always visible, takes remaining space */}
+          {/* CENTER */}
           <Suspense fallback={<div style={{ flex: 1, background: "var(--bg)" }} />}>
             <CenterPane />
           </Suspense>
 
-          {rightOpen && <div style={{ width: 1, background: "var(--line)", flexShrink: 0 }} />}
+          {/* RIGHT RESIZE HANDLE */}
+          {rightOpen && <ResizeHandle onDelta={onRightDelta} />}
 
-          {/* RIGHT PANE — collapsible */}
+          {/* RIGHT PANE */}
           <AnimatePresence initial={false}>
             {rightOpen && (
               <motion.div
                 key="right"
                 initial={{ width: 0, opacity: 0 }}
-                animate={{ width: "clamp(220px, 22vw, 300px)", opacity: 1 }}
+                animate={{ width: rightWidth, opacity: 1 }}
                 exit={{ width: 0, opacity: 0 }}
-                transition={{ duration: 0.25, ease: "easeInOut" }}
-                style={{ overflow: "hidden", flexShrink: 0, height: "100%" }}
+                transition={{ duration: 0.22, ease: "easeInOut" }}
+                style={{ flexShrink: 0, height: "100%", overflow: "hidden" }}
               >
                 <Suspense fallback={<div style={{ width: "100%", height: "100%", background: "var(--panel)" }} />}>
                   <RightPane />
