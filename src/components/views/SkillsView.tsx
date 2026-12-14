@@ -108,7 +108,7 @@ function SkillsMapInner() {
   }, [activeProject, activeIds]);
 
   useEffect(() => {
-    const t = setTimeout(() => fitView({ padding: 0.08, duration: 500 }), 100);
+    const t = setTimeout(() => fitView({ padding: 0.06, duration: 500, minZoom: 0.4 }), 100);
     return () => clearTimeout(t);
   }, [fitView]);
 
@@ -210,7 +210,8 @@ function SkillsMapInner() {
           onNodeMouseEnter={handleNodeMouseEnter}
           onNodeMouseLeave={handleNodeMouseLeave}
           fitView
-          minZoom={0.3}
+          fitViewOptions={{ padding: 0.06, minZoom: 0.4, maxZoom: 1.2 }}
+          minZoom={0.2}
           maxZoom={3}
           proOptions={{ hideAttribution: true }}
           connectOnClick={false}

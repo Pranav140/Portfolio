@@ -14,9 +14,9 @@ const LANE_COLOR: Record<string, string> = {
 };
 
 const LEVEL_SIZE: Record<number, { px: number; fontSize: number }> = {
-  1: { px: 62,  fontSize: 9  },
-  2: { px: 74,  fontSize: 10 },
-  3: { px: 86,  fontSize: 11 },
+  1: { px: 96,  fontSize: 11 },
+  2: { px: 112, fontSize: 12 },
+  3: { px: 130, fontSize: 14 },
 };
 
 export interface SkillNodeData {
@@ -80,11 +80,11 @@ function SkillNode({ data, selected }: NodeProps) {
         className="focus-visible:ring-1 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--panel)]"
       >
         <span style={{
-          width:        isActive ? level * 2 + 2 : level + 1,
-          height:       isActive ? level * 2 + 2 : level + 1,
+          width:        isActive ? level * 3 + 3 : level * 2,
+          height:       isActive ? level * 3 + 3 : level * 2,
           borderRadius: "50%",
           background:   laneColor,
-          opacity:      isActive ? 0.9 : 0.4,
+          opacity:      isActive ? 1 : 0.4,
           flexShrink:   0,
           transition:   "all 0.2s",
         }} />

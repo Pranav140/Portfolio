@@ -1,23 +1,22 @@
 /**
- * layoutEngine.ts
+ * layoutEngine.ts — horizontal, wide-spread lane layout.
  *
- * Deterministic lane-based layout for the skills architecture map.
- *
- * Five vertical lanes, left-to-right:
+ * Five lanes spread left-to-right filling a wide canvas:
  *   Frontend | Backend | Data | DevOps | Concepts
  *
- * Within each lane, nodes are stacked top-to-bottom sorted by level desc
- * (level-3 nodes appear at the top / centre of the lane).
- * Lane headers are rendered as non-interactive React Flow nodes.
- *
- * Returns { nodes, edges } ready for ReactFlow.
+ * Key changes from v1:
+ * - Much wider canvas (1600px+) so it fills the full-screen view
+ * - Bigger nodes (level 1→3 = 96→140px square)
+ * - Each lane gets equal width; nodes are centred with horizontal offsets
+ *   so nodes in adjacent lanes interleave vertically — avoids vertical stack
+ * - Nodes sorted level-desc so bigger nodes sit near lane center
  */
 
 import { type Node, type Edge } from "@xyflow/react";
 import { skills, skillEdges, type SkillLane } from "@/content/skills";
 import type { SkillNodeData } from "@/components/map/SkillNode";
 
-// ─── layout constants ─────────────────────────────────────────────────────────
+// ─── Lane config ─────────────────────────────────────────────────────────────
 
 const LANE_ORDER: SkillLane[] = [
   "frontend", "backend", "data", "devops", "concept",
@@ -32,25 +31,34 @@ const LANE_LABEL: Record<SkillLane, string> = {
 };
 
 const LANE_COLOR: Record<SkillLane, string> = {
-  frontend: "#3ee6c4",
-  backend:  "#ffb454",
-  data:     "#ff5c7a",
-  devops:   "#7d8b9a",
-  concept:  "#d7e0ea",
+  frontend: "#2dd4a8",
+  backend:  "#f59e0b",
+  data:     "#f43f5e",
+  devops:   "#6b7f96",
+  concept:  "#c5d0dc",
 };
 
-/** Horizontal space per lane */
-const LANE_W = 160;
-/** Vertical space per node slot */
-const NODE_H = 110;
-/** Left-pad before first lane */
-const ORIGIN_X = 20;
-/** Top-pad; row 0 is reserved for lane headers */
-const ORIGIN_Y = 56;
-/** Lane header row height */
-const HEADER_H = 36;
+// ─── Node sizing (larger than before) ────────────────────────────────────────
+const NODE_SIZE: Record<number, number> = {
+  1: 96,
+  2: 112,
+  3: 130,
+};
 
-// ─── build ────────────────────────────────────────────────────────────────────
+// ─── Canvas / layout constants ───────────────────────────────────────────────
+const CANVAS_PAD_X  = 60;    // padding left+right
+const HEADER_Y      = 10;    // lane header y
+const NODES_START_Y = 90;    // y where node grid begins
+const COLS_PER_LANE = 2;     // nodes per row within a lane (2 col grid)
+const COL_GAP       = 24;    // horizontal gap between columns in a lane
+const ROW_GAP       = 24;    // extra vertical gap between rows
+
+// Total canvas width — wide enough that React Flow fills the full screen view.
+// We want ~300px per lane so 5 lanes = 1500px; add padding.
+const LANE_W    = 290;
+const CANVAS_W  = CANVAS_PAD_X * 2 + LANE_ORDER.length * LANE_W;
+
+// ─── Build ────────────────────────────────────────────────────────────────────
 
 export interface LayoutResult {
   nodes: Node[];
@@ -61,43 +69,45 @@ export function buildLayout(): LayoutResult {
   const nodes: Node[] = [];
   const edges: Edge[] = [];
 
-  // ── 1. lane header nodes ──────────────────────────────────────────────────
+  // Group skills by lane, sort level desc within each lane
+  const byLane: Record<string, typeof skills> = {};
+  for (const lane of LANE_ORDER) byLane[lane] = [];
+  for (const skill of skills) byLane[skill.lane]?.push(skill);
+  for (const lane of LANE_ORDER) byLane[lane].sort((a, b) => b.level - a.level);
+
   LANE_ORDER.forEach((lane, laneIdx) => {
-    const x = ORIGIN_X + laneIdx * LANE_W + LANE_W / 2 - 50;
+    const laneX      = CANVAS_PAD_X + laneIdx * LANE_W;
+    const laneCenterX = laneX + LANE_W / 2;
+    const color      = LANE_COLOR[lane];
+    const laneSkills = byLane[lane];
+
+    // ── Lane header ──────────────────────────────────────────────────────────
     nodes.push({
-      id:       `header-${lane}`,
-      type:     "laneHeader",
-      position: { x, y: 8 },
-      data:     { label: LANE_LABEL[lane], color: LANE_COLOR[lane] },
+      id:          `header-${lane}`,
+      type:        "laneHeader",
+      position:    { x: laneCenterX - 50, y: HEADER_Y },
+      data:        { label: LANE_LABEL[lane], color },
       selectable:  false,
       draggable:   false,
       connectable: false,
     });
-  });
 
-  // ── 2. skill nodes ────────────────────────────────────────────────────────
-  // Group and sort within each lane: level 3 first, then 2, then 1.
-  const byLane: Record<string, typeof skills> = {};
-  for (const lane of LANE_ORDER) byLane[lane] = [];
-  for (const skill of skills) byLane[skill.lane].push(skill);
-  for (const lane of LANE_ORDER) {
-    byLane[lane].sort((a, b) => b.level - a.level);
-  }
+    // ── Place nodes in a 2-column grid within the lane ──────────────────────
+    // col 0 → left half of lane, col 1 → right half
+    const nodeW  = NODE_SIZE[2]; // use level-2 size for spacing calc
+    const colW   = (LANE_W - COL_GAP) / COLS_PER_LANE;
 
-  // Find max items in a lane so we can centre shorter lanes vertically.
-  const maxPerLane = Math.max(...LANE_ORDER.map((l) => byLane[l].length));
+    laneSkills.forEach((skill, idx) => {
+      const col  = idx % COLS_PER_LANE;
+      const row  = Math.floor(idx / COLS_PER_LANE);
+      const size = NODE_SIZE[skill.level] ?? NODE_SIZE[2];
 
-  LANE_ORDER.forEach((lane, laneIdx) => {
-    const laneSkills = byLane[lane];
-    const totalH     = laneSkills.length * NODE_H;
-    const maxH       = maxPerLane * NODE_H;
-    const yOffset    = ORIGIN_Y + HEADER_H + (maxH - totalH) / 2;
+      // Centre each node within its column cell
+      const cellX  = laneX + col * colW + COL_GAP / 2;
+      const x      = cellX + colW / 2 - size / 2;
+      const y      = NODES_START_Y + row * (nodeW + ROW_GAP);
 
-    laneSkills.forEach((skill, rowIdx) => {
-      const x = ORIGIN_X + laneIdx * LANE_W + LANE_W / 2 - 46; // centre in lane
-      const y = yOffset + rowIdx * NODE_H;
-
-      const nodeData: SkillNodeData = {
+      const data: SkillNodeData = {
         label:   skill.name,
         lane:    skill.lane,
         level:   skill.level,
@@ -109,34 +119,33 @@ export function buildLayout(): LayoutResult {
         id:       skill.id,
         type:     "skill",
         position: { x, y },
-        data:     nodeData,
+        data,
       });
     });
   });
 
-  // ── 3. edges ──────────────────────────────────────────────────────────────
-  // Build a set of valid node ids so we don't create edges to unknown nodes.
+  // ── Edges ──────────────────────────────────────────────────────────────────
   const nodeIds = new Set(nodes.map((n) => n.id));
 
   skillEdges.forEach(({ source, target }) => {
     if (!nodeIds.has(source) || !nodeIds.has(target)) return;
-
     edges.push({
       id:       `e-${source}-${target}`,
       source,
       target,
       type:     "smoothstep",
-      animated: false,         // animated only when a project is active (see LeftPane)
+      animated: false,
       style:    {
-        stroke:       "var(--line)",
-        strokeWidth:  1.5,
+        stroke:          "var(--line)",
+        strokeWidth:     1.5,
         strokeDasharray: "4 4",
+        opacity:         0.65,
       },
       markerEnd: {
-        type:  "arrowclosed" as const,
-        width: 10,
+        type:   "arrowclosed" as const,
+        width:  10,
         height: 10,
-        color: "var(--line)",
+        color:  "var(--line)",
       },
     });
   });
@@ -144,6 +153,5 @@ export function buildLayout(): LayoutResult {
   return { nodes, edges };
 }
 
-/** Total canvas dimensions — used to set the viewport bounds. */
-export const CANVAS_W = ORIGIN_X * 2 + LANE_ORDER.length * LANE_W;
-export const CANVAS_H = ORIGIN_Y + HEADER_H + 10 * NODE_H; // conservative max
+export { CANVAS_W };
+export const CANVAS_H = NODES_START_Y + Math.ceil(10 / COLS_PER_LANE) * (NODE_SIZE[2] + ROW_GAP) + 80;
