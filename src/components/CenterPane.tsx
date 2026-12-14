@@ -24,6 +24,7 @@ import { projects } from "@/content/projects";
 // Client-only heavy components
 const Terminal       = dynamic(() => import("./Terminal"),                     { ssr: false });
 const DemoViewer     = dynamic(() => import("./demo/DemoViewer"),              { ssr: false });
+const SkillsView     = dynamic(() => import("./views/SkillsView"),             { ssr: false });
 const ExperienceView = dynamic(() => import("./views/ExperienceView"),         { ssr: false });
 const AboutView      = dynamic(() => import("./views/AboutView"),              { ssr: false });
 const ContactView    = dynamic(() => import("./views/ContactView"),            { ssr: false });
@@ -56,7 +57,8 @@ export default function CenterPane() {
   const variants = useVariants(shouldReduce);
 
   // Determine which overlay to show (null = terminal visible)
-  const overlay: "demo" | "experience" | "about" | "contact" | null = (() => {
+  const overlay: "demo" | "skills" | "experience" | "about" | "contact" | null = (() => {
+    if (currentView === "skills")     return "skills";
     if (currentView === "experience") return "experience";
     if (currentView === "about")      return "about";
     if (currentView === "contact")    return "contact";
@@ -90,6 +92,14 @@ export default function CenterPane() {
               project={project}
               onClose={() => setSelectedProject(null)}
             />
+          </motion.div>
+        )}
+
+        {overlay === "skills" && (
+          <motion.div key="skills" {...variants} className="absolute inset-0 z-10"
+            style={{ background: "var(--bg)" }}
+          >
+            <SkillsView />
           </motion.div>
         )}
 

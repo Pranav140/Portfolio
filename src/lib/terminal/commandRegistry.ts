@@ -190,7 +190,7 @@ export class CommandRegistry {
         term.writeln(`  \x1b[36mRepo:\x1b[0m ${proj.repo}`);
         term.writeln("");
         term.writeln(
-          "  \x1b[2m→ Architecture map updated — see left pane\x1b[0m"
+          "  \x1b[2m→ Architecture map opening — Skills tab\x1b[0m"
         );
       },
     });

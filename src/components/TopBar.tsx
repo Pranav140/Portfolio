@@ -11,13 +11,11 @@ const NAV: { id: View; label: string }[] = [
 ];
 
 interface TopBarProps {
-  leftOpen:      boolean;
   rightOpen:     boolean;
-  onToggleLeft:  () => void;
   onToggleRight: () => void;
 }
 
-export default function TopBar({ leftOpen, rightOpen, onToggleLeft, onToggleRight }: TopBarProps) {
+export default function TopBar({ rightOpen, onToggleRight }: TopBarProps) {
   const { currentView, setCurrentView } = useStore();
   const wsConnected = useStore((s) => s.wsConnected);
   const isMock      = useStore((s) => s.isMockMode);
@@ -39,14 +37,6 @@ export default function TopBar({ leftOpen, rightOpen, onToggleLeft, onToggleRigh
       role="navigation"
       aria-label="Main navigation"
     >
-      {/* Panel toggle — left */}
-      <PanelToggle
-        open={leftOpen}
-        onClick={onToggleLeft}
-        side="left"
-        label={leftOpen ? "Hide map" : "Show map"}
-      />
-
       {/* Logo */}
       <div style={{
         fontFamily:    "var(--font-mono)",
